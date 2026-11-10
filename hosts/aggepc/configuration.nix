@@ -882,9 +882,16 @@ in
   '';
 
   programs.firefox.enable = true;
+  # Same options upstream's modules/gaming.nix sets.
   programs.steam = {
     enable = true;
     extraCompatPackages = [ pkgs.proton-ge-bin ];
+    # Steam Input (controller as mouse/keyboard) under Wayland.
+    extest.enable = true;
+    # Per-game Proton prefix tweaks (winetricks for Proton).
+    protontricks.enable = true;
+    # Copy installed games to/from other Steam PCs on the LAN.
+    localNetworkGameTransfers.openFirewall = true;
   };
 
   users.users.gustav = {
