@@ -334,6 +334,11 @@ in
   # rather than editing that shared module, so upstream merges stay clean.
   programs.direnv.enable = lib.mkForce false;
 
+  # modules/core/users.nix (ungated, so imported into every host) defines
+  # upstream's personal `thedb` wheel account. It doesn't belong on this
+  # machine; disable it here rather than editing the shared module.
+  users.users.thedb.enable = lib.mkForce false;
+
   programs.bash = {
     # modules/core/default-nixos.nix defines the `ns`, `realwhich` and `godrv`
     # helpers in `promptInit`, which bash only sources for interactive prompts.
