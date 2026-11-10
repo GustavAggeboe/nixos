@@ -1,14 +1,11 @@
-# Edit this configuration file to define what should be installed on
-# your system. Help is available in the configuration.nix(5) man page, on
-# https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
-
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  swaglib,
+  ...
+}:
 let
-  inherit (builtins)
-    match
-    tryEval
-    attrValues
-    ;
   # Where the replay buffer saves clips. `%h` is systemd's home-directory
   # specifier, expanded by the user service at runtime.
   gsrReplayDir = "%h/Videos/Replays";
@@ -201,7 +198,15 @@ let
   # systemd units below.
   clarettAudioReconcile = pkgs.writeShellScript "clarett-audio-reconcile" ''
     set -u
-    export PATH="${lib.makeBinPath [ pkgs.pipewire config.systemd.package pkgs.gnugrep pkgs.gawk pkgs.coreutils ]}"
+    export PATH="${
+      lib.makeBinPath [
+        pkgs.pipewire
+        config.systemd.package
+        pkgs.gnugrep
+        pkgs.gawk
+        pkgs.coreutils
+      ]
+    }"
     # gustav is the single normal user (uid 1000); its user PipeWire socket and
     # user systemd manager live under this runtime dir. `systemctl --user` and the
     # user graph need only XDG_RUNTIME_DIR, so this script works both as a user
@@ -320,10 +325,7 @@ let
   };
 in
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-    ];
+  imports = [ ./hardware-configuration.nix ];
 
   # Opt into upstream's swag linker. This replaces the old top-level
   # `./modules/linker.nix` import: the module now lives in modules/core, is
@@ -370,10 +372,9 @@ in
     };
   };
 
-
   networking.hostId = "8425e349";
 
-  networking.hostName = "aggepc"; # Define your hostname.
+  networking.hostName = "aggepc";
 
   # Configure network connections interactively with nmcli or nmtui.
   networking.networkmanager.enable = true;
@@ -406,21 +407,11 @@ in
   # Set your time zone.
   time.timeZone = "Europe/Amsterdam";
 
-  # Configure network proxy if necessary
-  # networking.proxy.default = "http://user:password@proxy:port/";
-  # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
-
   # Select internationalisation properties.
   i18n.defaultLocale = "en_GB.UTF-8";
-  # console = {
-  #   font = "Lat2-Terminus16";
-  #   keyMap = "us";
-  #   useXkbConfig = true; # use xkb.options in tty.
-  # };
 
   # Enable the X11 windowing system.
   services.xserver.enable = true;
-
 
   # Enable the GNOME Desktop Environment.
   services.displayManager.gdm.enable = true;
@@ -505,13 +496,13 @@ in
 
   environment.systemPackages = with pkgs; [
     helix
-    satty         # Screenshot annotation; see annotateScreenshot (Super+Print)
-    wl-clipboard  # wl-copy / wl-paste
+    satty # Screenshot annotation; see annotateScreenshot (Super+Print)
+    wl-clipboard # wl-copy / wl-paste
     vim
     git
     gh
     alsa-scarlett-gui
-    easyeffects  # Audio effects (input noise suppression via RNNoise; tune in GUI)
+    easyeffects # Audio effects (input noise suppression via RNNoise; tune in GUI)
     audacity
 
     # Tidal desktop client. Tidal's own desktop app isn't packaged for Linux
@@ -551,9 +542,9 @@ in
     })
 
     discord
-    google-chrome  # Google Chrome (unfree; allowUnfree is set in modules/core/default-nixos.nix)
-    rustdesk-wayland  # Remote desktop client (pipewire gst plugin added for Wayland)
-    jetbrains.idea  # IntelliJ IDEA Ultimate (swap to .idea-community for the free edition)
+    google-chrome # Google Chrome (unfree; allowUnfree is set in modules/core/default-nixos.nix)
+    rustdesk-wayland # Remote desktop client (pipewire gst plugin added for Wayland)
+    jetbrains.idea # IntelliJ IDEA Ultimate (swap to .idea-community for the free edition)
     # Node 22 — provides node, npm and npx. Pinned to the major version rather
     # than the unversioned `nodejs` (which tracks latest, currently 24) because
     # spirelight-portal's web app declares engines node ">=20.19.4 <23" and npm
@@ -569,7 +560,7 @@ in
     # would fetch a non-Nix binary anyway), so the JDK has to come from here;
     # Gradle then discovers it by auto-detecting the `java` on PATH.
     jdk21
-    gnome-extension-manager  # "Extension Manager" — browse/install/toggle GNOME extensions
+    gnome-extension-manager # "Extension Manager" — browse/install/toggle GNOME extensions
 
     # Screen recording / "instant replay" (AMD ReLive-style last-N-minutes
     # capture) using the GPU's hardware encoder (VAAPI). We capture the monitor
@@ -581,12 +572,12 @@ in
     # The `gpu-screen-recorder` package itself is installed via
     # `programs.gpu-screen-recorder.enable` below (which also sets up the
     # setcap wrapper for promptless recording).
-    gpu-screen-recorder-gtk  # optional GTK GUI / tray frontend
+    gpu-screen-recorder-gtk # optional GTK GUI / tray frontend
     # Exposes the focused window's title over D-Bus; gsrSaveScript uses it to
     # sort replays into per-game folders. Enable once after install:
     #   gnome-extensions enable focused-window-dbus@flexagoon.com
     gnomeExtensions.focused-window-d-bus
-    libva-utils              # `vainfo` — verify hardware encode works
+    libva-utils # `vainfo` — verify hardware encode works
 
     # GUI archive extraction. file-roller is GNOME's "Archive Manager"
     # (right-click → Extract in Files/Nautilus); p7zip is the CLI backend it
@@ -594,9 +585,9 @@ in
     file-roller
     p7zip
 
-    ffmpeg  # CLI audio/video transcoding and processing
-    spek  # Spectrogram viewer — inspect an audio file's frequency content over time
-    kdePackages.kdenlive  # Video editor — trim/cut the replay clips saved above
+    ffmpeg # CLI audio/video transcoding and processing
+    spek # Spectrogram viewer — inspect an audio file's frequency content over time
+    kdePackages.kdenlive # Video editor — trim/cut the replay clips saved above
 
     # AirVPN's official client ("Eddie"): connects over OpenVPN or WireGuard
     # and provides Network Lock, its kill switch. Log in with your AirVPN
@@ -688,7 +679,10 @@ in
       "wireplumber.service"
       "easyeffects.service"
     ];
-    wants = [ "pipewire.service" "wireplumber.service" ];
+    wants = [
+      "pipewire.service"
+      "wireplumber.service"
+    ];
     serviceConfig = {
       ExecStart = "${pkgs.pipewire}/bin/pipewire -c ${gsrMicBoostConf}";
       # PipeWire/easyeffects may still be settling at login; retry until the
@@ -754,8 +748,15 @@ in
     # while the graph is still settling it can fail to link its sink monitor into
     # the first output plugin (easyeffects_sink:monitor -> ee_soe_*), leaving the
     # output chain headless and producing silence even though every node exists.
-    after = [ "graphical-session.target" "pipewire.service" "wireplumber.service" ];
-    wants = [ "pipewire.service" "wireplumber.service" ];
+    after = [
+      "graphical-session.target"
+      "pipewire.service"
+      "wireplumber.service"
+    ];
+    wants = [
+      "pipewire.service"
+      "wireplumber.service"
+    ];
     serviceConfig = {
       ExecStart = "${pkgs.easyeffects}/bin/easyeffects --gapplication-service";
       ExecStop = "${pkgs.easyeffects}/bin/easyeffects --quit";
@@ -845,14 +846,17 @@ in
   systemd.services.rustdesk = {
     description = "RustDesk — remote desktop service (unattended access)";
     wantedBy = [ "multi-user.target" ];
-    after = [ "network.target" "systemd-logind.service" ];
+    after = [
+      "network.target"
+      "systemd-logind.service"
+    ];
     path = [
-      "/run/wrappers"  # sudo — hop into the logged-in user's session
-      pkgs.procps      # ps/pkill — server detection and cleanup
+      "/run/wrappers" # sudo — hop into the logged-in user's session
+      pkgs.procps # ps/pkill — server detection and cleanup
       pkgs.coreutils
       pkgs.gnugrep
       pkgs.gawk
-      pkgs.findutils   # xargs
+      pkgs.findutils # xargs
     ];
     # The `--server` child is re-exec'd from the unwrapped store binary through
     # sudo, so it cannot inherit the GStreamer plugin path from the
@@ -891,47 +895,14 @@ in
       "nix"
       "docker"
     ];
-    packages = with pkgs; [ ];
   };
 
   # Do not touch, as long as you are using ZFS.
   boot.zfs.forceImportRoot = false;
-  boot.kernelPackages =
-    let
-      zfsCompatibleKernelPackages = lib.filterAttrs (
-        name: kernelPackages:
-        (match "linux_[0-9]+_[0-9]+" name) != null
-        && (tryEval kernelPackages).success
-        && (!kernelPackages.${config.boot.zfs.package.kernelModuleAttribute}.meta.broken)
-      ) pkgs.linuxKernel.packages;
+  # Use the latest kernel compatible with ZFS.
+  boot.kernelPackages = swaglib.latestZfsCompatible { inherit pkgs config; };
 
-      latestKernelPackage = lib.last (
-        lib.sort (a: b: (lib.versionOlder a.kernel.version b.kernel.version)) (
-          attrValues zfsCompatibleKernelPackages
-        )
-      );
-    in
-    pkgs.linuxPackagesFor latestKernelPackage.kernel;
-
-
-  virtualisation.docker = {
-    enable = true;
-    # rootless = {
-    #   enable = true;
-    #   setSocketVariable = true;
-    #   daemon.settings = {
-    #     # dns = [ "10.10.10.1" ];
-    #     registry-mirrors = [ "https://mirror.gcr.io" ];
-    #   };
-    # };
-  };
-
-  # Configure keymap in X11
-  # services.xserver.xkb.layout = "us";
-  # services.xserver.xkb.options = "eurosign:e,caps:escape";
-
-  # Enable CUPS to print documents.
-  # services.printing.enable = true;
+  virtualisation.docker.enable = true;
 
   # Enable sound with pipewire.
   security.rtkit.enable = true;
@@ -979,69 +950,6 @@ in
       ];
     };
   };
-
-  # Enable touchpad support (enabled default in most desktopManager).
-  # services.libinput.enable = true;
-
-  # Define a user account. Don't forget to set a password with ‘passwd’.
-  # users.users.alice = {
-  #   isNormalUser = true;
-  #   extraGroups = [ "wheel" ]; # Enable ‘sudo’ for the user.
-  #   packages = with pkgs; [
-  #     tree
-  #   ];
-  # };
-
-  # programs.firefox.enable = true;
-
-  # List packages installed in system profile.
-  # You can use https://search.nixos.org/ to find more packages (and options).
-  # environment.systemPackages = with pkgs; [
-  #   vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
-  #   wget
-  # ];
-
-  # Some programs need SUID wrappers, can be configured further or are
-  # started in user sessions.
-  # programs.mtr.enable = true;
-  # programs.gnupg.agent = {
-  #   enable = true;
-  #   enableSSHSupport = true;
-  # };
-
-  # List services that you want to enable:
-
-  # Enable the OpenSSH daemon.
-  # services.openssh.enable = true;
-
-  # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
-  # Or disable the firewall altogether.
-  # networking.firewall.enable = false;
-
-
-  # Copy the NixOS configuration file and link it from the resulting system
-  # (/run/current-system/configuration.nix). This is useful in case you
-  # accidentally delete configuration.nix.
-  # system.copySystemConfiguration = true;
-
-  # This option defines the first version of NixOS you have installed on this particular machine,
-  # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.
-  #
-  # Most users should NEVER change this value after the initial install, for any reason,
-  # even if you've upgraded your system to a new NixOS release.
-  #
-  # This value does NOT affect the Nixpkgs version your packages and OS are pulled from,
-  # so changing it will NOT upgrade your system - see https://nixos.org/manual/nixos/stable/#sec-upgrading for how
-  # to actually do that.
-  #
-  # This value being lower than the current NixOS release does NOT mean your system is
-  # out of date, out of support, or vulnerable.
-  #
-  # Do NOT change this value unless you have manually inspected all the changes it would make to your configuration,
-  # and migrated your data accordingly.
-  #
 
   # --- Scroll Lock LED follows mute state ----------------------------------
   # GNOME grabs Scroll Lock for the mute keybind, so the kernel no longer
@@ -1256,8 +1164,9 @@ in
     '';
   };
 
-  # For more information, see `man configuration.nix` or https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion .
-  system.stateVersion = "26.05"; # Did you read the comment?
-
+  # The NixOS release this machine was first installed with. It pins defaults
+  # for stateful data (database formats, file locations), not the nixpkgs
+  # version. Never change it without migrating that data by hand; see
+  # https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion
+  system.stateVersion = "26.05";
 }
-
