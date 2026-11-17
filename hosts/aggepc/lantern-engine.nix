@@ -58,7 +58,7 @@ buildFHSEnv {
       openssl
       zlib
       libopus
-      xxHash
+      xxhash
       stdenv.cc.cc.lib # libstdc++, libgcc_s, libatomic
 
       # The bundled SDL3 dlopens these for windowing, input and sound.
