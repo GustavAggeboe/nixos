@@ -509,6 +509,9 @@ in
     easyeffects  # Audio effects (input noise suppression via RNNoise; tune in GUI)
     audacity
 
+    # Bloodborne launcher/engine (bring your own dump); see lantern-engine.nix.
+    (callPackage ./lantern-engine.nix { })
+
     # Tidal desktop client. Tidal's own desktop app isn't packaged for Linux
     # (`pkgs.tidal` is the macOS build, aarch64-darwin only), so this is the
     # community Electron wrapper around Tidal's web player. It builds against
