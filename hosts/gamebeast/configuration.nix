@@ -12,6 +12,7 @@
   swag = {
     cache.enable = true;
     native.march = "skylake";
+    # ssh-server.enable = true;
     # linker.enable = true;
   };
 
