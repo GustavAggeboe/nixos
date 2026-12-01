@@ -5,7 +5,9 @@
 {
   config,
   lib,
+  native,
   pkgs,
+  swaglib,
   ...
 }:
 let
@@ -17,21 +19,40 @@ in
     ./hardware-configuration.nix
   ];
 
-  swag.cache = {
-    enable = true;
-    mode = "host";
+  swag = {
+    native.march = "raptorlake";
+    cache = {
+      enable = true;
+      mode = "host";
+    };
   };
 
   # Set to garbage collect more often, as it has much more in its store.
   nix.gc.options = lib.mkForce "--delete-older-than 3d";
 
   # Bootloader.
-  boot.loader.grub.enable = true;
-  boot.loader.grub.device = "/dev/sda";
-  boot.loader.grub.useOSProber = true;
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.editor = false;
 
   networking.hostName = "files";
   networking.wireless.enable = lib.mkForce false;
+
+  # Turn off screen.
+  services.logind.settings.Login = {
+    HandleLidSwitch = "ignore";
+    HandleLidSwitchExternalPower = "ignore";
+    HandleLidSwitchDocked = "ignore";
+  };
+  boot.kernelParams = [ "consoleblank=60" ];
+
+  # ZFS.
+  boot.kernelPackages = swaglib.latestZfsCompatible { inherit pkgs config; };
+  boot.zfs = {
+    package = native.zfs;
+    forceImportRoot = false;
+  };
+  services.zfs.autoScrub.enable = true;
+  networking.hostId = "8425e349";
 
   # Enable networking
   networking.networkmanager.enable = true;
@@ -95,7 +116,10 @@ in
           }
         )
         {
-          "spirre.vip".locations."/".return = "301 https://www.spirre.vip$request_uri";
+          "spirre.vip".locations = {
+            "/".return = "301 https://www.spirre.vip$request_uri";
+          };
+
           "www.spirre.vip".locations."/f/".alias = "/srv/data/files/";
 
           "cache.spirre.vip".locations."/" = {
@@ -129,16 +153,6 @@ in
         "hosts deny" = "0.0.0.0/0";
         "guest account" = "nobody";
         "map to guest" = "Bad User";
-      };
-      "delemappppe" = {
-        "path" = "/home/thedb/delemappe";
-        "browseable" = "yes";
-        "read only" = "no";
-        "guest ok" = "no";
-        "create mask" = "0666";
-        "directory mask" = "0777";
-        "force user" = "thedb";
-        "force group" = "nogroup";
       };
     }
     //

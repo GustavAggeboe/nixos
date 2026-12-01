@@ -310,6 +310,11 @@ in
               echo
 
               print-with-underline "Finished update" --date-time
+
+              if [ "$(readlink /run/booted-system/kernel)" != "$(readlink /run/current-system/kernel)" ]; then
+                echo "New kernel, rebooting."
+                systemctl reboot --no-block
+              fi
             '';
           };
         in
