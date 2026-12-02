@@ -4,8 +4,10 @@
   native,
   pkgs,
   swaglib,
+  swagpkgs,
   ...
 }:
+
 {
   imports = [ ./hardware-configuration.nix ];
 
@@ -205,11 +207,12 @@
     LIBVA_DRIVER_NAME = "iHD";
   };
 
-  environment.systemPackages = with pkgs; [
-    libvirt
-    freetype
+  environment.systemPackages = [
+    pkgs.libvirt
+    pkgs.freetype
     native.ripgrep
-    eartag
+    pkgs.eartag
+    swagpkgs.ableton-live
   ];
 
   services.udev.enable = true;

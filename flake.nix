@@ -15,6 +15,10 @@
       url = "github:swagtop/hytale-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    ableton-linux = {
+      url = "github:shibco/ableton-linux/1b1f596d17bb86675117f2ec315acd21b143e88c";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -24,6 +28,7 @@
       lanzaboote,
       nixos-hardware,
       hytale-flake,
+      ableton-linux,
       ...
     }:
     let
@@ -62,7 +67,7 @@
           };
         in
         {
-          packages = import ./packages.nix (pkgs // { inherit patches swaglib; });
+          packages = import ./packages.nix (pkgs // { inherit patches swaglib inputs; });
           formatter = pkgs.nixfmt-tree;
         };
 

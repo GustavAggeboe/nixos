@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "ableton-linux": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792921922,
+        "narHash": "sha256-+3TFSM+WVkaAb+lb6Xs3KoHJdMHY6t+pLyLJliB98Z0=",
+        "owner": "shibco",
+        "repo": "ableton-linux",
+        "rev": "1b1f596d17bb86675117f2ec315acd21b143e88c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shibco",
+        "repo": "ableton-linux",
+        "rev": "1b1f596d17bb86675117f2ec315acd21b143e88c",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1789760033,
@@ -135,6 +156,7 @@
     },
     "root": {
       "inputs": {
+        "ableton-linux": "ableton-linux",
         "hytale-flake": "hytale-flake",
         "lanzaboote": "lanzaboote",
         "nixos-hardware": "nixos-hardware",

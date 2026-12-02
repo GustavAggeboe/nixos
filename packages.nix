@@ -3,6 +3,7 @@
   patches,
   pkgs,
   swaglib,
+  inputs,
   ...
 }:
 let
@@ -14,6 +15,8 @@ let
   inherit (swaglib)
     safeOverride
     ;
+
+  hostSystem = pkgs.stdenv.hostPlatform.system;
 
   symlinkWrap =
     {
@@ -132,6 +135,17 @@ in
           ]
         )
       }\""
+    ];
+  };
+
+  # https://github.com/shibco/ableton-linux/blob/1b1f596d17bb86675117f2ec315acd21b143e88c/FLAKE.md
+  ableton-live = pkgs.symlinkJoin {
+    name = "ableton-live";
+    paths = [
+      inputs.ableton-linux.packages.${hostSystem}.default
+      (pkgs.writeShellScriptBin "ableton-wine" ''
+        exec "${inputs.ableton-linux.apps.${hostSystem}.wine.program}" "$@"
+      '')
     ];
   };
 
