@@ -571,6 +571,10 @@ in
     # would fetch a non-Nix binary anyway), so the JDK has to come from here;
     # Gradle then discovers it by auto-detecting the `java` on PATH.
     jdk21
+
+    # Python 3 — `python3` and `python` on PATH. aggepc doesn't import
+    # modules/dev.nix (which ships its own python313 with packages).
+    python3
     gnome-extension-manager  # "Extension Manager" — browse/install/toggle GNOME extensions
 
     # Screen recording / "instant replay" (AMD ReLive-style last-N-minutes
