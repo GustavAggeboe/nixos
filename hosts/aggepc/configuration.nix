@@ -318,6 +318,8 @@ let
                esac'
     '';
   };
+  # Voice dictation; see wispr-flow.nix.
+  wispr-flow = pkgs.callPackage ./wispr-flow.nix { };
 in
 {
   imports =
@@ -511,6 +513,8 @@ in
 
     # Bloodborne launcher/engine (bring your own dump); see lantern-engine.nix.
     (callPackage ./lantern-engine.nix { })
+
+    wispr-flow
 
     # Tidal desktop client. Tidal's own desktop app isn't packaged for Linux
     # (`pkgs.tidal` is the macOS build, aarch64-darwin only), so this is the
@@ -868,6 +872,30 @@ in
   # sure the module is loaded at boot rather than relying on whatever happened
   # to pull it in (it was loaded with zero users and no unit claiming it).
   hardware.uinput.enable = true;
+
+  # Wispr Flow types dictated text through /dev/uinput and reads
+  # /dev/input/event* for push-to-talk; its udev rule grants both to the
+  # logged-in user.
+  services.udev.packages = [ wispr-flow ];
+
+  # Start Wispr Flow at login. `--hidden` is what the app's own "Open at
+  # login" entry passes: it starts in the background without opening the Hub.
+  # Quitting it from the tray exits cleanly and is left alone; a crash
+  # restarts it. A second copy started by hand just hands over to this one.
+  systemd.user.services.wispr-flow = {
+    description = "Wispr Flow voice dictation";
+    wantedBy = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    serviceConfig = {
+      ExecStart = "${lib.getExe wispr-flow} --hidden";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+  };
+
+  # Wispr Flow's tests (wispr-flow.nix); a rebuild fails if they fail.
+  system.checks = [ wispr-flow.tests.pill-on-primary ];
 
   # Carry the GStreamer plugin path across the rustdesk service's `sudo -u` hop
   # into the user session; sudo's env_reset would otherwise drop it.
