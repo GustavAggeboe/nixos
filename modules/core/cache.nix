@@ -123,6 +123,7 @@ in
                       --app-icon=nix-snowflake \
                       --app-name=swag-cache \
                       --print-id \
+                      --expire-time=1000 \
                       "Updates available" "Pulling changes."
                 )
               fi
@@ -151,7 +152,9 @@ in
 
             # Rebuild with new inputs.
             if ! nixos-rebuild switch --flake ${cfg.flakeDir} -j 2; then
-              update-notification "Failed update" "Check the logs for why."
+              update-notification \
+                --urgency-level=critical \
+                "Failed update" "Check the logs for why."
               exit 1
             fi
 
@@ -160,6 +163,7 @@ in
 
             # Update notification to signify successful update.
             update-notification \
+              --expire-time=1000 \
               "Finished pulling and rebuilding" \
               "Your system is now up to date!"
           '';

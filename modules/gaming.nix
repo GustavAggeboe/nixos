@@ -8,9 +8,10 @@ let
   inherit (swaglib) safeOverride;
 in
 {
-  environment.systemPackages = [
-    swagpkgs.discord
-  ];
+  # Use flatpak instead for now, package is broken.
+  # environment.systemPackages = [
+  #   swagpkgs.discord
+  # ];
 
   programs.steam = {
     enable = true;
