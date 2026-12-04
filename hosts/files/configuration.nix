@@ -54,6 +54,12 @@ in
   services.zfs.autoScrub.enable = true;
   networking.hostId = "8425e349";
 
+  # Power management.
+  services.auto-cpufreq.enable = true;
+  services.power-profiles-daemon.enable = false;
+  services.tlp.enable = true;
+  services.thermald.enable = true;
+
   # Enable networking
   networking.networkmanager.enable = true;
 
@@ -116,10 +122,7 @@ in
           }
         )
         {
-          "spirre.vip".locations = {
-            "/".return = "301 https://www.spirre.vip$request_uri";
-          };
-
+          "spirre.vip".locations."/".return = "301 https://www.spirre.vip$request_uri";
           "www.spirre.vip".locations."/f/".alias = "/srv/data/files/";
 
           "cache.spirre.vip".locations."/" = {
