@@ -26,8 +26,8 @@ writeShellApplication {
     echo
 
     TMP_DIR_NEW_NIXOS=$(mktemp -d)
-    if ! git clone https://github.com/swagtop/nixos "$TMP_DIR_NEW_NIXOS"; then
-      echo "Failed cloning 'github:swagtop/nixos' into a temp directory."
+    if ! git clone https://git.spirre.vip/thedb/nixos "$TMP_DIR_NEW_NIXOS"; then
+      echo "Failed cloning 'https://git.spirre.vip/thedb/nixos' into a temp directory."
       echo "Aborting script, no changes have been made."
       exit 1
     fi

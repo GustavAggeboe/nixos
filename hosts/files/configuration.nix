@@ -99,6 +99,20 @@ in
     # allowedUDPPorts = [ ... ];
   };
 
+  services.forgejo = {
+    enable = true;
+    settings = {
+      server = {
+        LANDING_PAGE = "/thedb";
+        DOMAIN = "git.spirre.vip";
+        ROOT_URL = "https://git.spirre.vip/";
+      };
+      service = {
+        DISABLE_REGISTRATION = true;
+      };
+    };
+  };
+
   security.acme = {
     acceptTerms = true;
     defaults.email = "thedb@foldl.net";
@@ -124,6 +138,8 @@ in
         {
           "spirre.vip".locations."/".return = "301 https://www.spirre.vip$request_uri";
           "www.spirre.vip".locations."/f/".alias = "/srv/data/files/";
+
+          "git.spirre.vip".locations."/".proxyPass = "http://localhost:3000";
 
           "cache.spirre.vip".locations."/" = {
             proxyPass = "http://localhost:5000";
