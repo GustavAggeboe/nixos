@@ -204,6 +204,7 @@ in
               coreutils
               gawk
               git
+              openssh
               gh
               nix
               nixos-rebuild
