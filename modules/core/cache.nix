@@ -89,11 +89,11 @@ in
 
         path = [
           pkgs.git
+          pkgs.openssh
           pkgs.nix
           pkgs.nixos-rebuild
           pkgs.libnotify
           pkgs.sudo
-          pkgs.ssh
         ];
 
         serviceConfig = niceService // {
