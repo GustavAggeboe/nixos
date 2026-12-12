@@ -93,6 +93,7 @@ in
           pkgs.nixos-rebuild
           pkgs.libnotify
           pkgs.sudo
+          pkgs.ssh
         ];
 
         serviceConfig = niceService // {
