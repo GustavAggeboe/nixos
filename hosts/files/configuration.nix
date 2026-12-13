@@ -112,6 +112,22 @@ in
       };
     };
   };
+  systemd.tmpfiles.rules =
+    let
+      cfg = config.services.forgejo;
+
+      header = pkgs.writeText "header.tmpl" ''
+        <style>
+          span:has(> a[href$="?tab=followers"]),
+          span:has(> a[href$="?tab=followers"]) ~ details { display: none; }
+        </style>
+      '';
+    in
+    [
+      "d '${cfg.customDir}/templates' 0750 ${cfg.user} ${cfg.group} - -"
+      "d '${cfg.customDir}/templates/custom' 0750 ${cfg.user} ${cfg.group} - -"
+      "L+ '${cfg.customDir}/templates/custom/header.tmpl' - - - - ${header}"
+    ];
 
   security.acme = {
     acceptTerms = true;
