@@ -137,7 +137,10 @@ in
         )
         {
           "spirre.vip".locations."/".return = "301 https://www.spirre.vip$request_uri";
-          "www.spirre.vip".locations."/f/".alias = "/srv/data/files/";
+          "www.spirre.vip".locations = {
+            "= /".extraConfig = "rewrite ^ /f/lazy.png last;";
+            "/f/".alias = "/srv/data/files/";
+          };
 
           "git.spirre.vip".locations."/".proxyPass = "http://localhost:3000";
 
@@ -172,6 +175,11 @@ in
         "hosts deny" = "0.0.0.0/0";
         "guest account" = "nobody";
         "map to guest" = "Bad User";
+        "browseable" = "yes";
+        "read only" = "no";
+        "guest ok" = "yes";
+        "create mask" = "0666";
+        "directory mask" = "0777";
       };
     }
     //
@@ -180,11 +188,6 @@ in
           name: value:
           value
           // {
-            "browseable" = "yes";
-            "read only" = "no";
-            "guest ok" = "yes";
-            "create mask" = "0666";
-            "directory mask" = "0777";
             "force user" = "jellyfin";
             "force group" = "nogroup";
           }
@@ -194,7 +197,14 @@ in
           movies.path = "/srv/data/media/movies";
           shows.path = "/srv/data/media/shows";
           books.path = "/srv/data/media/books";
-        };
+        }
+    // {
+      files = {
+        path = "/srv/data/files";
+        "force user" = "thedb";
+        "force group" = "users";
+      };
+    };
   };
 
   services.samba-wsdd = {
