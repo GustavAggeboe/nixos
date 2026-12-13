@@ -87,9 +87,9 @@
               host
               // {
                 modules = host.modules or [ ] ++ [
-                  ./hosts/${name}/configuration.nix
                   moduleArgs
                   (swaglib.importDirectory { dir = ./modules/core; })
+                  ./hosts/${name}/configuration.nix
                 ];
               }
             )
