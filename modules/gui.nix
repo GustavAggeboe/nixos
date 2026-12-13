@@ -161,8 +161,9 @@ in
       # Media.
       celluloid
 
-      # IRC client.
+      # IRC client(s).
       polari
+      srain
 
       # Music client.
       finamp
