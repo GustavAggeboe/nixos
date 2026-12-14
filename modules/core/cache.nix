@@ -68,6 +68,23 @@ in
         pkgs.git
         pkgs.gh
       ];
+      users.users.robot = {
+        isNormalUser = true;
+        description = "robot";
+        extraGroups = [ "wheel" "nix" ];
+      };
+      systemd.tmpfiles.rules =
+        let
+          robot-git-config = pkgs.writeText ".gitconfig" ''
+            [user]
+            	email = robot@foldl.net
+            	name = robot
+          '';
+        in
+        [
+          "L+ '/home/robot/.gitconfig' - - - - ${robot-git-config}"
+        ];
+      nix.settings.trusted-users = [ "robot" ];
     })
 
     (lib.mkIf (cfg.enable && cfg.mode == "user") {
@@ -98,7 +115,7 @@ in
 
         serviceConfig = niceService // {
           Type = "oneshot";
-          User = "root";
+          User = "robot";
           WorkingDirectory = cfg.flakeDir;
 
           ExecStart = pkgs.writeShellScript "pull-system-flake" ''
@@ -339,7 +356,7 @@ in
 
           serviceConfig = niceService // {
             Type = "oneshot";
-            User = "root";
+            User = "robot";
             WorkingDirectory = cfg.flakeDir;
             ExecStart = lib.getExe update-script;
 
