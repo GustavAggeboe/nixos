@@ -85,6 +85,17 @@ in
           "L+ '/home/robot/.gitconfig' - - - - ${robot-git-config}"
         ];
       nix.settings.trusted-users = [ "robot" ];
+      security.sudo.extraRules = [
+        {
+          users = [ "robot" ];
+          commands = [
+            {
+              command = "/run/current-system/sw/bin/nixos-rebuild";
+              options = [ "NOPASSWD" ];
+            }
+          ];
+        }
+      ];
     })
 
     (lib.mkIf (cfg.enable && cfg.mode == "user") {
