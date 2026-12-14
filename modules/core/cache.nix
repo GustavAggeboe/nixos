@@ -68,34 +68,6 @@ in
         pkgs.git
         pkgs.gh
       ];
-      users.users.robot = {
-        isNormalUser = true;
-        description = "robot";
-        extraGroups = [ "wheel" "nix" ];
-      };
-      systemd.tmpfiles.rules =
-        let
-          robot-git-config = pkgs.writeText ".gitconfig" ''
-            [user]
-            	email = robot@foldl.net
-            	name = robot
-          '';
-        in
-        [
-          "L+ '/home/robot/.gitconfig' - - - - ${robot-git-config}"
-        ];
-      nix.settings.trusted-users = [ "robot" ];
-      security.sudo.extraRules = [
-        {
-          users = [ "robot" ];
-          commands = [
-            {
-              command = "/run/current-system/sw/bin/nixos-rebuild";
-              options = [ "NOPASSWD" ];
-            }
-          ];
-        }
-      ];
     })
 
     (lib.mkIf (cfg.enable && cfg.mode == "user") {
@@ -124,9 +96,16 @@ in
           pkgs.sudo
         ];
 
+        environment = {
+          GIT_AUTHOR_NAME = "robot";
+          GIT_AUTHOR_EMAIL = "robot@foldl.net";
+          GIT_COMMITTER_NAME = "robot";
+          GIT_COMMITTER_EMAIL = "robotfoldl.net";
+        };
+
         serviceConfig = niceService // {
           Type = "oneshot";
-          User = "robot";
+          User = "root";
           WorkingDirectory = cfg.flakeDir;
 
           ExecStart = pkgs.writeShellScript "pull-system-flake" ''
@@ -367,7 +346,7 @@ in
 
           serviceConfig = niceService // {
             Type = "oneshot";
-            User = "robot";
+            User = "root";
             WorkingDirectory = cfg.flakeDir;
             ExecStart = lib.getExe update-script;
 
