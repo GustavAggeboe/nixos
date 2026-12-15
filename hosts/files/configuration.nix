@@ -114,8 +114,15 @@ in
 
       header = pkgs.writeText "header.tmpl" ''
         <style>
-          span:has(> a[href$="?tab=followers"]),
-          span:has(> a[href$="?tab=followers"]) ~ details { display: none; }
+          a[aria-label*="stars"],
+          a[aria-label*="forks"],
+          a[href$="?tab=stars"],
+          .profile-avatar-name > div:has(a[href$="?tab=followers"]),
+          .flex-item-body:has(.octicon-calendar),
+          li:has(> .octicon-calendar),
+          .repo-buttons {
+              display: none !important;
+          }
         </style>
       '';
     in
