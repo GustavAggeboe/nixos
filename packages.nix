@@ -85,6 +85,25 @@ in
 
   locd = pkgs.callPackage (import ./packages/locd.nix) { };
 
+  irc = pkgs.makeDesktopItem {
+    name = "IRC";
+    desktopName = "IRC";
+    exec = pkgs.writeShellScript "irc-gui" ''
+      exec ${lib.getExe pkgs.yad} \
+        --html \
+        --browser \
+        --uri="https://irc.spirre.vip" \
+        --uri-handler="xdg-open %s" \
+        --no-buttons \
+        --no-escape \
+        --title="IRC" \
+        --class="IRC" \
+        --width=1200 \
+        --height=800
+      '';
+    icon = "user-available-symbolic";
+  };
+
   ide = pkgs.writeShellApplication {
     name = "ide";
     runtimeInputs = [

@@ -162,8 +162,7 @@ in
       celluloid
 
       # IRC client(s).
-      polari
-      srain
+      swagpkgs.irc
 
       # Music client.
       finamp
