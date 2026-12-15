@@ -98,10 +98,12 @@ in
         --no-escape \
         --title="IRC" \
         --class="IRC" \
+        --name="IRC" \
         --width=1200 \
         --height=800
       '';
     icon = "user-available-symbolic";
+    categories = [ "Network" "IRCClient" ];
   };
 
   ide = pkgs.writeShellApplication {
