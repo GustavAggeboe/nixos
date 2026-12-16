@@ -76,7 +76,7 @@ in
 
   security.acme = {
     acceptTerms = true;
-    defaults.email = "thedb11@gmail.com";
+    defaults.email = "thedb@foldl.net";
   };
 
   services.nginx = {
