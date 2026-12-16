@@ -96,13 +96,6 @@ in
           pkgs.sudo
         ];
 
-        environment = {
-          GIT_AUTHOR_NAME = "robot";
-          GIT_AUTHOR_EMAIL = "robot@foldl.net";
-          GIT_COMMITTER_NAME = "robot";
-          GIT_COMMITTER_EMAIL = "robotfoldl.net";
-        };
-
         serviceConfig = niceService // {
           Type = "oneshot";
           User = "root";
@@ -313,8 +306,7 @@ in
               echo
 
               print-with-underline "Committing lockfile and pushing" --time
-              GIT_COMMIT_RESULT=$(git commit -m "$FLAKE_INPUTS_UPDATE_DATE Automatic lockfile update." flake.lock)
-              if [[ ! $GIT_COMMIT_RESULT =~ "nothing to commit" ]]; then
+              if git commit flake.lock -m "$FLAKE_INPUTS_UPDATE_DATE Automatic lockfile update." --author="robot <robot@foldl.net>"; then
                 echo "Pushing to main."
                 git push
               else

@@ -132,6 +132,12 @@ in
       "L+ '${cfg.customDir}/templates/custom/header.tmpl' - - - - ${header}"
     ];
 
+  services.thelounge = {
+    enable = true;
+    public = false;
+    port = 1337;
+  };
+
   security.acme = {
     acceptTerms = true;
     defaults.email = "thedb@foldl.net";
@@ -162,6 +168,8 @@ in
           };
 
           "git.spirre.vip".locations."/".proxyPass = "http://localhost:3000";
+
+          "irc.spirre.vip".locations."/".proxyPass = "http://localhost:1337";
 
           "cache.spirre.vip".locations."/" = {
             proxyPass = "http://localhost:5000";
