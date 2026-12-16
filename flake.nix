@@ -20,6 +20,12 @@
       url = "github:nmcbride/claude-desktop-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # OpenAI's official Linux ChatGPT desktop app (Chat, Work, Codex), from
+    # their .deb, adapted for the Nix store only.
+    chatgpt-desktop-app = {
+      url = "github:poeck/chatgpt-desktop-app-nix-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -110,6 +116,10 @@
                 cowork.kvmUsers = [ "gustav" ];
               };
             }
+
+            # Codex desktop app (ships as OpenAI's ChatGPT desktop app).
+            inputs.chatgpt-desktop-app.nixosModules.default
+            { programs.chatgpt-desktop-app.enable = true; }
           ];
           gamebeast.modules = [
             ./modules/dev.nix

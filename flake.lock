@@ -1,5 +1,25 @@
 {
   "nodes": {
+    "chatgpt-desktop-app": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792193758,
+        "narHash": "sha256-ExBHeqwjYv2a8fmqi9+oR6WhsPInosMKmVLpAKGmj6c=",
+        "owner": "poeck",
+        "repo": "chatgpt-desktop-app-nix-flake",
+        "rev": "5ea0635f1142f03c821d4de289a9ce516f08c44e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "poeck",
+        "repo": "chatgpt-desktop-app-nix-flake",
+        "type": "github"
+      }
+    },
     "claude-desktop": {
       "inputs": {
         "nixpkgs": [
@@ -192,6 +212,7 @@
     },
     "root": {
       "inputs": {
+        "chatgpt-desktop-app": "chatgpt-desktop-app",
         "claude-desktop": "claude-desktop",
         "hytale-flake": "hytale-flake",
         "lanzaboote": "lanzaboote",
