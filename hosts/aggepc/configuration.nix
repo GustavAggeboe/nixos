@@ -1071,8 +1071,12 @@ in
   # services.openssh.enable = true;
 
   # Open ports in the firewall.
-  # networking.firewall.allowedTCPPorts = [ ... ];
-  # networking.firewall.allowedUDPPorts = [ ... ];
+  # Spire recording iPhone lab: the phone reaches the HTTPS frontend (3318), the backend
+  # proxy (5518), WebTransport (4517/udp) and room media (50017) over Wi-Fi.
+  networking.firewall.interfaces.enp7s0 = {
+    allowedTCPPorts = [ 3318 5518 50017 ];
+    allowedUDPPorts = [ 4517 50017 ];
+  };
   # Or disable the firewall altogether.
   # networking.firewall.enable = false;
 
