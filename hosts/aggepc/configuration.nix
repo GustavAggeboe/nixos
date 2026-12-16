@@ -564,6 +564,7 @@ in
         "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport"
       ];
     })
+    telegram-desktop  # Telegram messenger
     google-chrome  # Google Chrome (unfree; allowUnfree is set in modules/core/default-nixos.nix)
     rustdesk-wayland  # Remote desktop client (pipewire gst plugin added for Wayland)
     jetbrains.idea  # IntelliJ IDEA Ultimate (swap to .idea-community for the free edition)
