@@ -619,6 +619,7 @@ in
     ffmpeg  # CLI audio/video transcoding and processing
     spek  # Spectrogram viewer — inspect an audio file's frequency content over time
     kdePackages.kdenlive  # Video editor — trim/cut the replay clips saved above
+    gimp  # GIMP image editor
 
     # AirVPN's official client ("Eddie"): connects over OpenVPN or WireGuard
     # and provides Network Lock, its kill switch. Log in with your AirVPN
