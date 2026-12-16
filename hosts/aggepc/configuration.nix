@@ -2,7 +2,7 @@
 # your system. Help is available in the configuration.nix(5) man page, on
 # https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
 
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, options, ... }:
 let
   inherit (builtins)
     match
@@ -1119,82 +1119,53 @@ in
     ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1235", ATTR{idProduct}=="820c", TAG+="systemd", ENV{SYSTEMD_WANTS}+="clarett-audio-reconcile.service"
   '';
   # -------------------------------------------------------------------------
-  # --- Nix build resource limits -------------------------------------------
-  # 2026-09-22: a Python/ML devshell build (onnx, triton, ml-dtypes) ran 26
-  # concurrent cc1plus holding 26.5 GB; nix-daemon.service peaked at 27.6 GB
-  # + 3 GB swap on this 31 GiB box. The kernel OOM killer then ate the GNOME
-  # session rather than the build, because systemd gives user-session apps an
-  # oom_score_adj of 100-200 while nix build processes run at 0 - so the
-  # compilers were protected and the desktop died. Screen went black, forced
-  # relog, then a reboot. daemonCPUSchedPolicy/daemonIOSchedClass "idle"
-  # (modules/core/default-nixos.nix) protect interactivity, not memory, which
-  # is why they did not help here.
+  # --- Memory management ---------------------------------------------------
+  # The goal: anything may use all of the RAM while it is free, but Claude's
+  # agent work, terminal commands and nix builds are the first to give it
+  # back. When something I'm actually using needs memory, theirs is swapped
+  # out and they slow down. They are only killed if swap itself runs out,
+  # and the desktop never is.
   #
-  # max-jobs/cores cap the compiler count: the defaults (max-jobs = auto,
-  # cores = 0) permit 24 jobs x 24 cores on this machine. MemoryMax is the
-  # real safety net - builds are accounted to the nix-daemon.service cgroup
-  # (confirmed by its own shutdown accounting), so a runaway build now hits a
-  # cgroup OOM and fails by itself instead of taking the session down.
-  nix.settings = {
-    max-jobs = 4;
-    cores = 4;
-  };
+  # History: in Sep/Oct 2026 a 26-compiler nix build, a 24-worker vitest run
+  # and two runaway `sed`s each exhausted memory, and the kernel killed GNOME
+  # because nothing told it what mattered. The fix back then was hard caps
+  # (MemoryHigh/MemoryMax on nix-daemon, app.slice, terminal.slice and the
+  # Claude scope) plus systemd-oomd killing on memory pressure. The caps
+  # throttled whole slices at once (game and audio included), and the
+  # pressure killer fired on the stalls the caps themselves caused: on
+  # 2026-11-19 oomd killed Claude Desktop at 6.3 GB with 10 GB of RAM free,
+  # because a 6G MemoryHigh kept it stuck in reclaim. So there are no caps
+  # now. Priority comes from swap room, OOM scores and CPU weight.
 
-  systemd.services.nix-daemon.serviceConfig = {
-    MemoryAccounting = true;
-    MemoryHigh = "16G";
-    MemoryMax = "24G";
-  };
-
-  # -------------------------------------------------------------------------
-  # --- Desktop session OOM protection --------------------------------------
-  # 2026-09-28 15:11: `npm test` in voice-ai-clone-data-collection spawned 24
-  # vitest workers (one per core), each holding its own in-memory PGlite at
-  # 0.6-1.2 GB, for 16.4 GB of a 23.4 GB global OOM. The kernel killed
-  # gnome-shell, Claude Desktop, chrome, firefox and steamwebhelper;
-  # gnome-shell came back up at 15:11:25, i.e. the session dropped and
-  # relogged. Same shape as the nix build above - a runaway user process, and
-  # the desktop is what pays for it.
-  #
-  # That repo now caps vitest at 6 workers, but nothing stopped *any* user
-  # process from exhausting the box, so the guarantee belongs here. Three
-  # layers:
-  #
-  # 1. app.slice gets a hard ceiling. Graphical apps and everything they
-  #    spawn are accounted to the user manager's app.slice - including these
-  #    test runs, because Claude Desktop parents the Claude Code sessions, so
-  #    their children land in its scope. A MemoryMax there turns exhaustion
-  #    into a *cgroup* OOM, which can only kill a process inside app.slice,
-  #    never the compositor over in session.slice. MemoryHigh throttles and
-  #    reclaims first, so the ordinary outcome is a test run that slows down
-  #    rather than a dead app. 24 GiB of 31.2 GiB leaves ~7 GiB for the
-  #    session, system.slice, the kernel and page cache.
-  #
-  # 2. session.slice gets a reclaim reservation, so the compositor stays
-  #    resident and responsive while app.slice is being squeezed. memory.min
-  #    is capped by every ancestor's memory.min, so the 1 GiB has to be
-  #    granted at each level (user.slice -> user-*.slice -> user@.service ->
-  #    session.slice) or the effective protection is silently 0.
-  #
-  # 3. systemd-oomd is switched on for the user slices. It was already
-  #    enabled and running, but every cgroup sat at
-  #    ManagedOOMMemoryPressure=auto, which inherits "off" - so it monitored
-  #    nothing and the kernel's own killer fired instead. oomd acts on PSI
-  #    stall time before memory is actually gone and picks the cgroup causing
-  #    the pressure; session.slice is marked "omit" so the desktop can never
-  #    be the victim it chooses.
-  #
-  # Residual overlap worth knowing: app.slice (24 GiB) and nix-daemon
-  # (24 GiB, above) can still sum to more than RAM if a large build and heavy
-  # app use collide. Each still hits its own cgroup OOM first, and oomd is
-  # the backstop for that cross-slice case; tighten these numbers if it ever
-  # actually happens.
-  systemd.oomd = {
+  # 1. Room to push memory out of the way. zram is compressed swap held in
+  #    RAM (roughly 3:1 with zstd), so evicting a page costs a little CPU
+  #    instead of disk IO. A ZFS root can't hold a swapfile, so the 4 GB
+  #    partition stays as lower-priority overflow behind it. Swappiness
+  #    above 100 is the kernel's advice for RAM-backed swap: idle anonymous
+  #    memory goes to zram before the cache the desktop is reading from.
+  zramSwap = {
     enable = true;
-    enableUserSlices = true;
+    memoryPercent = 100;
   };
+  boot.kernel.sysctl."vm.swappiness" = 180;
 
-  # Layer 2: the memory.min chain down to the compositor.
+  # 2. The ZFS ARC cache defaults to nearly all of RAM and gives it back
+  #    more slowly than the page cache does, so it gets a ceiling.
+  boot.kernelParams = [ "zfs.zfs_arc_max=${toString (8 * 1024 * 1024 * 1024)}" ];
+
+  # 3. If swap does run out, the victims are the low-priority processes
+  #    (OOM score 1000, set per group below), never the desktop. oomd only
+  #    acts when swap is 90% full, and kills whichever cgroup holds the most
+  #    of it. It no longer kills on memory pressure: being slow is the
+  #    intended outcome, not a reason to kill.
+  systemd.oomd.enable = true;
+  systemd.slices."-".sliceConfig.ManagedOOMSwap = "kill";
+
+  # 4. The desktop keeps a 1 GiB reclaim reservation, so gnome-shell stays
+  #    resident and responsive while everything else is being swapped, and
+  #    oomd may never pick it. memory.min only takes effect if every
+  #    ancestor grants it too (user.slice -> user-*.slice -> user@.service
+  #    -> session.slice), otherwise it is silently 0.
   systemd.slices.user.sliceConfig = {
     MemoryAccounting = true;
     MemoryMin = "1G";
@@ -1215,64 +1186,33 @@ in
     MemoryMin = "1G";
   };
 
-  systemd.user.slices = {
-    # Layer 1: the ceiling that keeps runaway apps off the rest of the box.
-    app = {
-      overrideStrategy = "asDropin";
-      sliceConfig = {
-        MemoryAccounting = true;
-        MemoryHigh = "20G";
-        MemoryMax = "24G";
-        # A capped cgroup can still swap freely: the 200M-capped test scope used
-        # to verify this pushed 3.7 GB into a 4 GB swap before it was killed.
-        # Bound it so the session always has swap headroom of its own.
-        MemorySwapMax = "2G";
-      };
-    };
-    session = {
-      overrideStrategy = "asDropin";
-      sliceConfig = {
-        MemoryAccounting = true;
-        MemoryMin = "1G";
-        ManagedOOMPreference = "omit";
-      };
+  systemd.user.slices.session = {
+    overrideStrategy = "asDropin";
+    sliceConfig = {
+      MemoryAccounting = true;
+      MemoryMin = "1G";
+      ManagedOOMPreference = "omit";
     };
   };
 
-  # Layer 4: terminal commands come last.
-  # 2026-10-16: two `sed` runs over large binaries, started from Claude Code,
-  # grew to ~10 GB each. Layer 1 caught them but caught everyone else too.
-  # All apps share app.slice's 20G MemoryHigh, so the whole slice was
-  # throttled and swapped as one. GNOME survived, but Console, Files and every
-  # new window starved, and the desktop was unusable. The same would happen
-  # with a command typed into a terminal: the shell lives in its emulator's
-  # cgroup, inside app.slice.
-  #
-  # The rule: a command run from any terminal, by me or by Claude, gets the
-  # lowest priority on the box for CPU and memory alike. If something has to
-  # give, it is the command, never the desktop or the apps.
-  #
-  # Memory can't be "idle" the way CPU can: a page in use stays in use. The
-  # nearest equivalents are used instead:
-  # - a 12G ceiling, so a runaway command hits its own cgroup OOM before it
-  #   can squeeze anything else. At that point the kernel kills the largest
-  #   process in the cgroup, which is the command, not the shell or app.
-  # - no MemoryHigh. It would leave the command crawling in reclaim forever
-  #   instead of failing fast.
-  # - MemorySwapMax, so commands can't eat the swap the session needs.
-  # - oom_score_adj=1000 on every interactive shell and so on everything it
-  #   starts, so a system-wide OOM (terminal.slice and app.slice can together
-  #   exceed RAM) takes terminal commands first. Raising your own score needs
-  #   no privileges.
-  # io is not delegated to the user manager (only cpu, memory and pids), and
-  # the disks run the `none` scheduler, so there is no IO equivalent.
+  # 5. Nix builds. CPU and IO already run at idle priority
+  #    (modules/core/default-nixos.nix). Builders inherit the daemon's OOM
+  #    score, so a runaway build is killed before anything I'm using. The
+  #    defaults (max-jobs = auto, cores = 0) would allow 24 jobs x 24 cores.
+  nix.settings = {
+    max-jobs = 4;
+    cores = 4;
+  };
+  systemd.services.nix-daemon.serviceConfig.OOMScoreAdjust = 1000;
 
-  # 4a: every interactive shell moves itself, and so everything it runs,
-  # into its own scope in terminal.slice. That covers Console, Alacritty,
-  # zellij panes and Claude Desktop's terminal panel. Nested shells (nix
-  # develop, bash in bash) see they are already there and stay put. ssh
-  # logins live in session-N.scope, outside the user manager's reach, so
-  # they only get the OOM score.
+  # 6. Terminal commands, mine or Claude's, run at idle CPU priority with OOM
+  #    score 1000. Every interactive shell moves itself, and so everything
+  #    it runs, into its own scope in terminal.slice. That covers Console,
+  #    Alacritty, zellij panes and Claude Desktop's terminal panel. Nested
+  #    shells (nix develop, bash in bash) see they are already there and
+  #    stay put. ssh logins live in session-N.scope, outside the user
+  #    manager's reach, so they only get the OOM score. Raising your own
+  #    OOM score needs no privileges.
   programs.bash.interactiveShellInit = ''
     __cg=; read -r __cg < /proc/self/cgroup
     case $__cg in
@@ -1288,33 +1228,45 @@ in
 
   systemd.user.slices.terminal = {
     description = "Commands run from terminals (lowest priority)";
-    sliceConfig = {
-      MemoryAccounting = true;
-      MemoryMax = "12G";
-      MemorySwapMax = "1G";
-      CPUWeight = "idle";
-    };
+    sliceConfig.CPUWeight = "idle";
   };
 
-  # 4b: Claude Code's own commands don't go through an interactive shell. It
-  # runs `bash -c` from the desktop app, so they stay in the app's
-  # app-com.anthropic.Claude-<pid>.scope: the main and node processes, the
-  # claude CLI and everything it spawns. The chat window's renderers live in
-  # a separate app-gnome-com.anthropic.Claude-*.scope. This drop-in gives
-  # that scope the same memory terms, matched by name prefix. Its
-  # CPUWeight=idle half already lives in
-  # ~/.config/systemd/user/app-com.anthropic.Claude-.scope.d/, and both files
-  # apply. The app itself is ~0.7 GB, so a runaway command is always the
-  # largest process and the one killed.
+  # 7. Claude Code's own work. It runs `bash -c` from the desktop app, not an
+  #    interactive shell, so its commands stay in the app's
+  #    app-com.anthropic.Claude-<pid>.scope: the main and node processes,
+  #    the claude CLI and everything it spawns (tests, builds, dev servers).
+  #    The chat window's renderers live in a separate
+  #    app-gnome-com.anthropic.Claude-*.scope and keep normal priority. This
+  #    drop-in, matched by name prefix, gives the agent scope idle CPU. The
+  #    per-thread SCHED_IDLE and E-core pinning while a game runs live in
+  #    ~/.local/bin/claude-yield-to-games.
   systemd.user.units."app-com.anthropic.Claude-.scope" = {
     overrideStrategy = "asDropin";
     text = ''
       [Scope]
-      MemoryAccounting=yes
-      MemoryMax=12G
-      MemorySwapMax=1G
+      CPUWeight=idle
     '';
   };
+
+  #    Scopes ignore OOMScoreAdjust=, so the OOM score is set at launch
+  #    instead: the app starts under `choom -n 1000` and every process it
+  #    spawns, chat window included, inherits that (lowering it needs root).
+  programs.claude-desktop.package =
+    let
+      orig = options.programs.claude-desktop.package.default;
+    in
+    pkgs.symlinkJoin {
+      name = "claude-desktop-oom1000";
+      paths = [ orig ];
+      postBuild = ''
+        rm $out/bin/claude-desktop
+        cat > $out/bin/claude-desktop <<EOF
+        #!${pkgs.runtimeShell}
+        exec ${pkgs.util-linux}/bin/choom -n 1000 -- ${orig}/bin/claude-desktop "\$@"
+        EOF
+        chmod +x $out/bin/claude-desktop
+      '';
+    };
 
   # For more information, see `man configuration.nix` or https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion .
   system.stateVersion = "26.05"; # Did you read the comment?
