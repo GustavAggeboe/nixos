@@ -340,6 +340,11 @@ in
   # rather than editing that shared module, so upstream merges stay clean.
   programs.direnv.enable = lib.mkForce false;
 
+  # modules/core/users.nix (ungated, so imported into every host) defines
+  # upstream's personal `thedb` wheel account. It doesn't belong on this
+  # machine; disable it here rather than editing the shared module.
+  users.users.thedb.enable = lib.mkForce false;
+
   programs.bash = {
     # modules/core/default-nixos.nix defines the `ns`, `realwhich` and `godrv`
     # helpers in `promptInit`, which bash only sources for interactive prompts.
@@ -933,9 +938,16 @@ in
     binfmt = true;
   };
 
+  # Same options upstream's modules/gaming.nix sets.
   programs.steam = {
     enable = true;
     extraCompatPackages = [ pkgs.proton-ge-bin ];
+    # Steam Input (controller as mouse/keyboard) under Wayland.
+    extest.enable = true;
+    # Per-game Proton prefix tweaks (winetricks for Proton).
+    protontricks.enable = true;
+    # Copy installed games to/from other Steam PCs on the LAN.
+    localNetworkGameTransfers.openFirewall = true;
   };
 
   # discord-openh264: Discord decodes H.264 Go Live streams with OpenH264

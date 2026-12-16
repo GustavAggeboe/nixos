@@ -22,31 +22,7 @@
   # Configure network connections interactively with nmcli or nmtui.
   networking.networkmanager.enable = true;
 
-  users.users.thedb = {
-    isNormalUser = true;
-    description = "thedb";
-    extraGroups = [
-      "networkmanager"
-      "wheel"
-      "keyd"
-      "realtime"
-      "audio"
-      "video"
-      "libvirtd"
-      "qemu-libvirtd"
-      "nix"
-    ];
-  };
-
-  services.keyd = {
-    enable = true;
-    keyboards.default = {
-      ids = [ "*" ];
-      settings.main.capslock = "esc";
-    };
-  };
-
-  virtualisation.virtualbox.host.enable = true;
+  # virtualisation.virtualbox.host.enable = true;
   programs.dconf.enable = true;
   environment.extraInit = ''
     export XDG_DATA_DIRS="$XDG_DATA_DIRS:${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}"
@@ -58,6 +34,9 @@
 
   services.auto-cpufreq.enable = true;
   services.power-profiles-daemon.enable = false;
+  services.thermald.enable = true;
+
+  services.flatpak.enable = true;
 
   # Set your time zone.
   time.timeZone = "Europe/Copenhagen";

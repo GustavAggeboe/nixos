@@ -1,17 +1,20 @@
-{ self, pkgs, ... }:
-let
-  inherit (pkgs.stdenv.hostPlatform) system;
-in
+{
+  pkgs,
+  swagpkgs,
+  ...
+}:
 {
   environment.systemPackages = [
-    self.packages.${system}.discord
+    swagpkgs.discord
   ];
 
   programs.steam = {
     enable = true;
-    protontricks.enable = true;
-    package = self.packages.${system}.steam;
+    package = swagpkgs.steam;
     extraCompatPackages = [ pkgs.proton-ge-bin ];
+    extest.enable = true;
+    protontricks.enable = true;
     gamescopeSession.enable = true;
+    localNetworkGameTransfers.openFirewall = true;
   };
 }

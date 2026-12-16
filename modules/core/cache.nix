@@ -36,7 +36,7 @@ in
 
       cacheLogFile = lib.mkOption {
         type = lib.types.externalPath;
-        default = "/srv/f/cache-log.txt";
+        default = "/srv/data/files/cache-log.txt";
       };
 
       flakeDir = lib.mkOption {
@@ -91,6 +91,8 @@ in
           pkgs.git
           pkgs.nix
           pkgs.nixos-rebuild
+          pkgs.libnotify
+          pkgs.sudo
         ];
 
         serviceConfig = niceService // {
@@ -106,19 +108,42 @@ in
                [[ "$GIT_STATUS_RESULT" =~ "Your branch is ahead of" ]]
             then
               echo "System is up to date."
-            else
-              # Rebase new changes and autostash to avoid any merge conflicts.
-              git rebase --autostash
-
-              # Stop existing rebuild if in progressm.
-              systemctl stop nixos-rebuild-switch-to-configuration
-
-              # Rebuild with new inputs.
-              nixos-rebuild switch --flake ${cfg.flakeDir}
-
-              # Fetch new nixpkgs tarball from registry.
-              nix run nixpkgs#hello -- -g ""
+              exit 0
             fi
+
+            function notify-all-users {
+              for u in /run/user/*; do
+                uid="''${u##*/}"
+                if [[ $uid -ge 1000 ]]; then
+                  sudo -u "#$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=$u/bus" \
+                    notify-send \
+                      --urgency=normal \
+                      --app-icon=nix-snowflake \
+                      --app-name=swag-cache \
+                      --replace-id 203040 \
+                      "$1"
+                fi
+              done
+            }
+
+            notify-all-users "Updates available, pulling changes."
+
+            # Rebase new changes and autostash to avoid any merge conflicts.
+            git rebase --autostash
+
+            # Stop existing rebuild if in progressm.
+            systemctl stop nixos-rebuild-switch-to-configuration
+
+            # Rebuild with new inputs.
+            if ! nixos-rebuild switch --flake ${cfg.flakeDir} -j 2; then
+              notify-all-users "Failed update. Check the logs for why."
+              exit 1
+            fi
+
+            # Fetch new nixpkgs tarball from registry.
+            nix run nixpkgs#hello -- -g ""
+
+            notify-all-users "Finished pulling and rebuilding. Your system is now up to date!" 
           '';
         };
       };
@@ -192,11 +217,7 @@ in
               git rebase --autostash || echo 'Failed git rebase!'
               echo
 
-              FLAKE_INPUTS_UPDATE_DATE=$(date '+%Y-%m-%d') 
-              print-with-underline "Updating flake inputs" --time
-              nix flake update --flake . 2>&1
-              echo
-
+              print-with-underline "Evaluating which hosts to build"
               declare -a allSystems=()
 
               systemCount=$(
@@ -226,6 +247,13 @@ in
               done
 
               echo
+
+              FLAKE_INPUTS_UPDATE_DATE=$(date '+%Y-%m-%d') 
+              print-with-underline "Updating flake inputs" --time
+              nix flake update --flake . 2>&1
+              echo
+
+              echo
               print-with-underline "Building the following hosts"
               printf "%s\n" "''${buildSystems[@]}"
               echo
@@ -239,7 +267,7 @@ in
               CACHED_HOSTS_DIR=/nix/var/nix/gcroots/cached-hosts
 
               mkdir -p "$CACHED_HOSTS_DIR"
-              rm -rf "''${CACHED_HOSTS_DIR:?}/*"
+              rm -rf "''${CACHED_HOSTS_DIR:?}"/*
 
               for system in "''${buildSystems[@]}"; do
                 # Skip building system if it is not using the cache.

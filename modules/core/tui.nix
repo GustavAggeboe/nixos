@@ -2,16 +2,12 @@
   config,
   lib,
   pkgs,
-  self,
+  swagpkgs,
   ...
 }:
-
 let
   inherit (builtins)
     mapAttrs
-    ;
-  inherit (pkgs.stdenv.hostPlatform)
-    system
     ;
 
   cfg = config.swag.tui;
@@ -69,6 +65,10 @@ let
     function cdgit {
       cd ~/Documents/git/"$1"
     }
+    function _cdgit_completions {
+      COMPREPLY=($(cd $HOME/Documents/git && compgen -d -- "''${COMP_WORDS[COMP_CWORD]}"))
+    }
+    complete -F _cdgit_completions cdgit
   '';
 
   # Quick shortcuts.
@@ -118,8 +118,8 @@ in
       ]
       ++ lib.optionals (cfg.usePatchedPrograms) [
         # Pseudo-ide combo.
-        self.packages.${system}.zellij
-        self.packages.${system}.helix
+        swagpkgs.zellij
+        swagpkgs.helix
       ]
       ++ lib.optionals (!cfg.usePatchedPrograms) [
         zellij
@@ -132,6 +132,15 @@ in
     # Set Helix as default editor.
     environment.variables = {
       EDITOR = cfg.editor;
+    };
+
+    # Set caps-lock to the escape key.
+    services.keyd = {
+      enable = true;
+      keyboards.default = {
+        ids = [ "*" ];
+        settings.main.capslock = "esc";
+      };
     };
   };
 }

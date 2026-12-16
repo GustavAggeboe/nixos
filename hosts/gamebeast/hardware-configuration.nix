@@ -4,11 +4,9 @@
 {
   config,
   lib,
-  pkgs,
   modulesPath,
   ...
 }:
-
 {
   imports = [
     (modulesPath + "/installer/scan/not-detected.nix")
@@ -23,7 +21,10 @@
     "sd_mod"
   ];
   boot.initrd.kernelModules = [ ];
-  boot.kernelModules = [ "kvm-intel" "ntsync" ];
+  boot.kernelModules = [
+    "kvm-intel"
+    "ntsync"
+  ];
   boot.extraModulePackages = [ ];
   boot.kernelParams = [ "pcie_aspm=off" ];
 

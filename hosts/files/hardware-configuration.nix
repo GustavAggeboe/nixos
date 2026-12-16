@@ -4,11 +4,10 @@
 {
   config,
   lib,
-  pkgs,
   modulesPath,
+  pkgs,
   ...
 }:
-
 {
   imports = [
     (modulesPath + "/profiles/qemu-guest.nix")
@@ -23,7 +22,7 @@
     "sr_mod"
   ];
   boot.initrd.kernelModules = [ ];
-  boot.kernelModules = [ ];
+  boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
   fileSystems."/" = {
@@ -38,6 +37,5 @@
 
   swapDevices = [ ];
 
-  swag.native.march = "alderlake";
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 }
