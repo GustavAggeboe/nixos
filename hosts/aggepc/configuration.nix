@@ -507,6 +507,7 @@ in
     vim
     git
     gh
+    openssl  # openssl rand -hex 32, e.g. for shared service secrets
     alsa-scarlett-gui
     easyeffects  # Audio effects (input noise suppression via RNNoise; tune in GUI)
     audacity
