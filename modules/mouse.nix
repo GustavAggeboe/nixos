@@ -18,9 +18,51 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
+let
+  # nixpkgs signs every kernel module with kmodigest during modules_install,
+  # and aggregateModules expects a <module>.ko.cer next to each out-of-tree
+  # module. maccel's module.nix copies maccel.ko into place by hand, so it has
+  # neither, and the system build fails in linux-*-modules with
+  # "cat: kernel/drivers/usb/maccel.ko.cer: No such file or directory".
+  # Sign a copy here and let it win over the unsigned one in the module tree.
+  # Drop this once maccel's module.nix runs `make modules_install` itself.
+  maccelModule = lib.findFirst (
+    p: lib.hasPrefix "maccel-" (p.name or "")
+  ) null config.boot.extraModulePackages;
+  maccelSigned =
+    pkgs.runCommand "${maccelModule.name}-signed"
+      {
+        nativeBuildInputs = [ pkgs.buildPackages.kmodigest ];
+        # The module tree is a buildEnv, which settles the maccel.ko collision
+        # by meta.priority (lower wins) before list order.
+        meta.priority = 1;
+      }
+      ''
+        cp -r --no-preserve=mode ${maccelModule}/. $out
+        find $out -name '*.ko' -print0 | while IFS= read -r -d "" ko; do
+          [ -e "$ko.cer" ] || kmodigest "$ko"
+        done
+      '';
+  # Fails the system build if the maccel.ko the kernel will load isn't the
+  # signed one.
+  maccelSignedCheck = pkgs.runCommand "maccel-module-signed-check" { nativeBuildInputs = [ pkgs.kmod ]; } ''
+    ko=$(find -L ${config.system.modulesTree}/lib/modules -name maccel.ko)
+    if [ -z "$ko" ]; then echo "maccel.ko is missing from the module tree" >&2; exit 1; fi
+    if [ ! -e "$ko.cer" ]; then echo "$ko has no .cer next to it" >&2; exit 1; fi
+    if [ "$(modinfo -F sig_id "$ko")" != "PKCS#7" ]; then
+      echo "$ko in the module tree is not signed (see modules/mouse.nix)" >&2; exit 1
+    fi
+    echo "maccel.ko: signed"
+    touch $out
+  '';
+in
 {
+  system.modulesTree = lib.mkIf (maccelModule != null) [ maccelSigned ];
+  system.checks = lib.mkIf (maccelModule != null) [ maccelSignedCheck ];
+
   hardware.maccel = {
     enable = true;
     enableCli = true; # installs `maccel` (CLI + `maccel tui`) for live tuning
