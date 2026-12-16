@@ -118,7 +118,21 @@
 
             # Codex desktop app (ships as OpenAI's ChatGPT desktop app).
             inputs.chatgpt-desktop-app.nixosModules.default
-            { programs.chatgpt-desktop-app.enable = true; }
+            (
+              { options, pkgs, ... }:
+              {
+                programs.chatgpt-desktop-app = {
+                  enable = true;
+                  # resources/native/remote-control-device-key.node links
+                  # libtss2-*, which the package doesn't list. Older nixpkgs
+                  # pulled tpm2-tss in via systemd; since the 26.11 bump
+                  # auto-patchelf fails the build without it.
+                  package = options.programs.chatgpt-desktop-app.package.default.overrideAttrs (old: {
+                    buildInputs = old.buildInputs ++ [ pkgs.tpm2-tss ];
+                  });
+                };
+              }
+            )
           ];
           gamebeast.modules = [
             ./modules/dev.nix
