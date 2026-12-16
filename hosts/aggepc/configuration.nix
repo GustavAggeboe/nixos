@@ -325,6 +325,8 @@ in
   imports =
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
+      # Android container running WhatsApp for the gustav-whatsapp MCP.
+      ./waydroid.nix
     ];
 
   # Opt into upstream's swag linker. This replaces the old top-level
