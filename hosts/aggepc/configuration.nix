@@ -920,6 +920,14 @@ in
   '';
 
   programs.firefox.enable = true;
+
+  # appimage-run, plus binfmt so a downloaded AppImage also runs directly
+  # (./Foo.AppImage). Same setting as modules/gui.nix, which aggepc doesn't import.
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
+  };
+
   programs.steam = {
     enable = true;
     extraCompatPackages = [ pkgs.proton-ge-bin ];
