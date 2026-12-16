@@ -576,7 +576,7 @@ in
     telegram-desktop  # Telegram messenger
     google-chrome  # Google Chrome (unfree; allowUnfree is set in modules/core/default-nixos.nix)
     rustdesk-wayland  # Remote desktop client (pipewire gst plugin added for Wayland)
-    jetbrains.idea  # IntelliJ IDEA Ultimate (swap to .idea-community for the free edition)
+    intellij-idea  # IntelliJ IDEA (formerly jetbrains.idea; one build since Community was folded in)
     # Node 22 — provides node, npm and npx. Pinned to the major version rather
     # than the unversioned `nodejs` (which tracks latest, currently 24) because
     # spirelight-portal's web app declares engines node ">=20.19.4 <23" and npm

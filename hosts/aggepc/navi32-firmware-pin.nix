@@ -31,7 +31,8 @@
 # 20261019 carries cc6d98c1 (2026-10-16), yet another GC 11.0.3 build with the
 # same reported versions, pushed alongside the GC 11.0.0 update that 4d3ecb24
 # reverted the next day ("stability issues in some games", drm/amd#5884). It
-# has no changelog and wasn't reverted either, so the pin stays.
+# has no changelog and wasn't reverted either, so the pin stays. 20261124
+# doesn't touch GC 11.0.x at all (only new GC 11.7.x, PSP 15 and DMCUB files).
 #
 # This pins the five GC 11.0.3 files those updates touched to their state just
 # before e8c258ab, the same state AMD restored for Navi 31. RLC and IMU weren't
@@ -58,7 +59,7 @@
 let
   # Parent of e8c258ab ("amdgpu: update GC 11.0.3 firmware", 2026-08-10).
   rev = "4d370ad31dcff9297367e361cdb5b24f16fe7b38";
-  reviewedLinuxFirmware = "20261019";
+  reviewedLinuxFirmware = "20261124";
 
   hashes = {
     me = "0zc841xgpff0v3y8kmwqz3f51kphmn00q6xci4g6d0r1mrrzrmi3";
