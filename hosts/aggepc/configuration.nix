@@ -553,7 +553,17 @@ in
       inherit (tidal-hifi) meta;
     })
 
-    discord
+    # Discord: VA-API decode for Go Live streams. With these flags AV1 streams
+    # decode on the GPU. Electron still rejects H.264 from radeonsi ("failed
+    # initializing VaapiWrapper for profile h264 main") even with
+    # VaapiIgnoreDriverChecks, so H.264 streams fall back to OpenH264 in
+    # software; see the discord-openh264 tmpfiles rules below for that fix.
+    (discord.override {
+      commandLineArgs = lib.concatStringsSep " " [
+        "--ignore-gpu-blocklist"
+        "--enable-features=AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,VaapiVideoDecoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport"
+      ];
+    })
     google-chrome  # Google Chrome (unfree; allowUnfree is set in modules/core/default-nixos.nix)
     rustdesk-wayland  # Remote desktop client (pipewire gst plugin added for Wayland)
     jetbrains.idea  # IntelliJ IDEA Ultimate (swap to .idea-community for the free edition)
@@ -913,6 +923,21 @@ in
     enable = true;
     extraCompatPackages = [ pkgs.proton-ge-bin ];
   };
+
+  # discord-openh264: Discord decodes H.264 Go Live streams with OpenH264
+  # from ~/.config/discord/discord_asset_cache/openh264/ and asks for
+  # libopenh264-2.5.1-linux64.7.so, but it only downloads 2.7.0 (.8 ABI) and
+  # its startup cleanup deletes 2.5.1 as "unused". Every H.264 stream then
+  # failed with "Stream failed to start" (error 2012) while AV1 worked.
+  # Point that filename at nixpkgs' OpenH264 (same libopenh264.so.7 ABI; the
+  # reference also keeps it from being garbage-collected) and make the folder
+  # read-only so the cleanup can't delete it. Downside: Discord can't drop new
+  # OpenH264 versions in there. If streams break again after a Discord update,
+  # check which "libopenh264-path" ~/.config/discord/logs/discord-webrtc_0 asks for.
+  systemd.tmpfiles.rules = [
+    "d /home/gustav/.config/discord/discord_asset_cache/openh264 0555 gustav users -"
+    "L+ /home/gustav/.config/discord/discord_asset_cache/openh264/libopenh264-2.5.1-linux64.7.so - - - - ${pkgs.openh264}/lib/libopenh264.so.7"
+  ];
 
   users.users.gustav = {
     isNormalUser = true;
