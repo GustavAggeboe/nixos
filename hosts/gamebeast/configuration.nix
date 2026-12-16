@@ -4,13 +4,17 @@
   native,
   pkgs,
   swaglib,
+  swagpkgs,
   ...
 }:
+
 {
   imports = [ ./hardware-configuration.nix ];
 
   swag = {
     cache.enable = true;
+    native.march = "skylake";
+    # ssh-server.enable = true;
     # linker.enable = true;
   };
 
@@ -180,6 +184,7 @@
   hardware.nvidia = {
     open = true;
     modesetting.enable = true;
+    powerManagement.enable = true;
   };
 
   services.libinput.enable = true;
@@ -202,11 +207,12 @@
     LIBVA_DRIVER_NAME = "iHD";
   };
 
-  environment.systemPackages = with pkgs; [
-    libvirt
-    freetype
+  environment.systemPackages = [
+    pkgs.libvirt
+    pkgs.freetype
     native.ripgrep
-    eartag
+    pkgs.eartag
+    swagpkgs.ableton-live
   ];
 
   services.udev.enable = true;

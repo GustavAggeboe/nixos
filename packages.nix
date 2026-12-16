@@ -3,6 +3,7 @@
   patches,
   pkgs,
   swaglib,
+  inputs,
   ...
 }:
 let
@@ -14,6 +15,8 @@ let
   inherit (swaglib)
     safeOverride
     ;
+
+  hostSystem = pkgs.stdenv.hostPlatform.system;
 
   symlinkWrap =
     {
@@ -82,6 +85,27 @@ in
 
   locd = pkgs.callPackage (import ./packages/locd.nix) { };
 
+  irc = pkgs.makeDesktopItem {
+    name = "IRC";
+    desktopName = "IRC";
+    exec = pkgs.writeShellScript "irc-gui" ''
+      exec ${lib.getExe pkgs.yad} \
+        --html \
+        --browser \
+        --uri="https://irc.spirre.vip" \
+        --uri-handler="xdg-open %s" \
+        --no-buttons \
+        --no-escape \
+        --title="IRC" \
+        --class="IRC" \
+        --name="IRC" \
+        --width=1200 \
+        --height=800
+      '';
+    icon = "user-available-symbolic";
+    categories = [ "Network" "IRCClient" ];
+  };
+
   ide = pkgs.writeShellApplication {
     name = "ide";
     runtimeInputs = [
@@ -135,6 +159,17 @@ in
     ];
   };
 
+  # https://github.com/shibco/ableton-linux/blob/1b1f596d17bb86675117f2ec315acd21b143e88c/FLAKE.md
+  ableton-live = pkgs.symlinkJoin {
+    name = "ableton-live";
+    paths = [
+      inputs.ableton-linux.packages.${hostSystem}.default
+      (pkgs.writeShellScriptBin "ableton-wine" ''
+        exec "${inputs.ableton-linux.apps.${hostSystem}.wine.program}" "$@"
+      '')
+    ];
+  };
+
   # Gaming stuff.
   discord = (
     pkgs.discord.overrideAttrs (
@@ -157,15 +192,6 @@ in
       )
     )
   );
-
-  steam = pkgs.steam.overrideAttrs (safeOverride {
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    buildCommand = ''
-      wrapProgram $out/bin/steam \
-        --add-flags "steam://unlockh264" \
-        --set PROTON_USE_WAYLAND 1
-    '';
-  });
 
   alacritty = symlinkWrap {
     package = pkgs.alacritty;

@@ -1,14 +1,12 @@
-# Edit this configuration file to define what should be installed on
-# your system. Help is available in the configuration.nix(5) man page, on
-# https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
-
 {
   config,
   lib,
   pkgs,
   ...
 }:
-
+let
+  inherit (lib) optionals;
+in
 {
   imports = [
     # Include the results of the hardware scan.
@@ -16,6 +14,7 @@
   ];
 
   swag.cache.enable = true;
+  swag.native.march = "tigerlake";
 
   networking.hostName = "duster"; # Define your hostname.
 
@@ -31,10 +30,6 @@
   # networking.wireless.iwd.enable = true;
 
   services.mullvad-vpn.enable = true;
-
-  services.auto-cpufreq.enable = true;
-  services.power-profiles-daemon.enable = false;
-  services.thermald.enable = true;
 
   services.flatpak.enable = true;
 
@@ -72,6 +67,22 @@
   boot.zfs.forceImportRoot = false;
   networking.hostId = "8425e349";
   zramSwap.enable = true;
+
+  services.auto-cpufreq.enable = true;
+  services.power-profiles-daemon.enable = false;
+  services.tlp = {
+    enable = true;
+    pd.enable = true;
+  };
+  services.thermald.enable = true;
+  boot.kernelParams = [
+    "acpi_enforce_resources=lax"
+    "i915.enable_dc=0"
+  ]
+  ++ optionals (config.hardware.intelgpu.driver == "i915") [
+    "i915.enable_guc=3"
+  ];
+  hardware.intelgpu.vaapiDriver = "intel-media-driver";
 
   # This option defines the first version of NixOS you have installed on this particular machine,
   # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.

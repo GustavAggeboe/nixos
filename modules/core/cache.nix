@@ -89,6 +89,7 @@ in
 
         path = [
           pkgs.git
+          pkgs.openssh
           pkgs.nix
           pkgs.nixos-rebuild
           pkgs.libnotify
@@ -111,39 +112,61 @@ in
               exit 0
             fi
 
-            function notify-all-users {
-              for u in /run/user/*; do
-                uid="''${u##*/}"
-                if [[ $uid -ge 1000 ]]; then
+            declare -A notifications
+
+            # Push notification to all users.
+            for u in /run/user/*; do
+              uid="''${u##*/}"
+              if [[ $uid -ge 1000 ]]; then
+                notifications[$u]=$(
                   sudo -u "#$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=$u/bus" \
                     notify-send \
-                      --urgency=normal \
                       --app-icon=nix-snowflake \
                       --app-name=swag-cache \
-                      --replace-id 203040 \
-                      "$1"
-                fi
+                      --print-id \
+                      --expire-time=1000 \
+                      "Updates available" "Pulling changes."
+                )
+              fi
+            done
+
+            function update-notification {
+              for u in ''${!notifications[@]}; do
+                uid="''${u##*/}"
+                notifications[$u]=$(
+                  sudo -u "#$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=$u/bus" \
+                    notify-send \
+                      --app-icon=nix-snowflake \
+                      --app-name=swag-cache \
+                      --replace-id=''${notifications[$u]} \
+                      --print-id \
+                      "''${@}"
+                )
               done
             }
-
-            notify-all-users "Updates available, pulling changes."
 
             # Rebase new changes and autostash to avoid any merge conflicts.
             git rebase --autostash
 
             # Stop existing rebuild if in progressm.
-            systemctl stop nixos-rebuild-switch-to-configuration
+            systemctl stop nixos-rebuild-switch-to-configuration || true
 
             # Rebuild with new inputs.
             if ! nixos-rebuild switch --flake ${cfg.flakeDir} -j 2; then
-              notify-all-users "Failed update. Check the logs for why."
+              update-notification \
+                --urgency-level=critical \
+                "Failed update" "Check the logs for why."
               exit 1
             fi
 
             # Fetch new nixpkgs tarball from registry.
             nix run nixpkgs#hello -- -g ""
 
-            notify-all-users "Finished pulling and rebuilding. Your system is now up to date!" 
+            # Update notification to signify successful update.
+            update-notification \
+              --expire-time=1000 \
+              "Finished pulling and rebuilding" \
+              "Your system is now up to date!"
           '';
         };
       };
@@ -182,6 +205,7 @@ in
               coreutils
               gawk
               git
+              openssh
               gh
               nix
               nixos-rebuild
@@ -282,8 +306,7 @@ in
               echo
 
               print-with-underline "Committing lockfile and pushing" --time
-              GIT_COMMIT_RESULT=$(git commit -m "$FLAKE_INPUTS_UPDATE_DATE Automatic lockfile update." flake.lock)
-              if [[ ! $GIT_COMMIT_RESULT =~ "nothing to commit" ]]; then
+              if git commit flake.lock -m "$FLAKE_INPUTS_UPDATE_DATE Automatic lockfile update." --author="robot <robot@foldl.net>"; then
                 echo "Pushing to main."
                 git push
               else
@@ -292,6 +315,11 @@ in
               echo
 
               print-with-underline "Finished update" --date-time
+
+              if [ "$(readlink /run/booted-system/kernel)" != "$(readlink /run/current-system/kernel)" ]; then
+                echo "New kernel, rebooting."
+                systemctl reboot --no-block
+              fi
             '';
           };
         in

@@ -1,42 +1,23 @@
 {
   "nodes": {
-    "chatgpt-desktop-app": {
+    "ableton-linux": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1792193758,
-        "narHash": "sha256-ExBHeqwjYv2a8fmqi9+oR6WhsPInosMKmVLpAKGmj6c=",
-        "owner": "poeck",
-        "repo": "chatgpt-desktop-app-nix-flake",
-        "rev": "5ea0635f1142f03c821d4de289a9ce516f08c44e",
+        "lastModified": 1792921922,
+        "narHash": "sha256-+3TFSM+WVkaAb+lb6Xs3KoHJdMHY6t+pLyLJliB98Z0=",
+        "owner": "shibco",
+        "repo": "ableton-linux",
+        "rev": "1b1f596d17bb86675117f2ec315acd21b143e88c",
         "type": "github"
       },
       "original": {
-        "owner": "poeck",
-        "repo": "chatgpt-desktop-app-nix-flake",
-        "type": "github"
-      }
-    },
-    "claude-desktop": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1790682776,
-        "narHash": "sha256-u5LQQQ2o5jaoob1QhHd9W4ErK9mTPQ0UzPrk9PIeK3E=",
-        "owner": "nmcbride",
-        "repo": "claude-desktop-nix",
-        "rev": "03584ef67c46d4c72bf522f25cbeec02663d63de",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nmcbride",
-        "repo": "claude-desktop-nix",
+        "owner": "shibco",
+        "repo": "ableton-linux",
+        "rev": "1b1f596d17bb86675117f2ec315acd21b143e88c",
         "type": "github"
       }
     },
@@ -78,11 +59,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793967251,
-        "narHash": "sha256-517y6kDaKIcWMCoRo99BEwbh6DzLiich2KlMG8Hv/8I=",
+        "lastModified": 1795546919,
+        "narHash": "sha256-l9FCcwFWD4b7pGufo9OmLkPKL7/sy7gMhTH7VEP+geE=",
         "owner": "swagtop",
         "repo": "hytale-flake",
-        "rev": "4fd7bb9de2a7f3e33f7cebb8d6b03631658b0de3",
+        "rev": "70140c1a7de78973dfc3a58d414813e4f62da964",
         "type": "github"
       },
       "original": {
@@ -115,47 +96,33 @@
         "type": "github"
       }
     },
-    "maccel": {
+    "nixos-hardware": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": [
+          "nixpkgs"
+        ]
       },
       "locked": {
-        "lastModified": 1785636477,
-        "narHash": "sha256-MCiEvAuwmg7pe8OzztV+H3EOK7LduaFpqiwOh4j0smo=",
-        "owner": "Gnarus-G",
-        "repo": "maccel",
-        "rev": "e398002eb6df8c7dcf0fe3fad66d0d05d6dcf1e2",
+        "lastModified": 1797081500,
+        "narHash": "sha256-9IrIkP24q8lL2Qz/8d5hYRzlhDS9XdkPXGpvbwTc368=",
+        "owner": "NixOS",
+        "repo": "nixos-hardware",
+        "rev": "30df15cf202a5afb53eb10139ae6b8dc7ab2c920",
         "type": "github"
       },
       "original": {
-        "owner": "Gnarus-G",
-        "repo": "maccel",
+        "owner": "NixOS",
+        "repo": "nixos-hardware",
         "type": "github"
       }
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1785571196,
-        "narHash": "sha256-KoTsyMQqnXQZq8deCEnu4QkyldkwH/bpMMhUcfMdGIw=",
+        "lastModified": 1797189117,
+        "narHash": "sha256-vrZ57D6py3H5lm1PIVOoIsn2MKetRMkXCz/YKuyb19A=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "148bab9c1c3c53136ecb44a6ea356a0ed5b39b06",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_2": {
-      "locked": {
-        "lastModified": 1794042290,
-        "narHash": "sha256-ziZn2PvCJE5JEEpqTdxXwJpPB+L3YqoCpTAMCzyaP3U=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "f4a03c008967841f2a0b3cb7c436fc6fc31671f6",
+        "rev": "39b5f66b5e5b20ccd09f8bb68dfb44126068fe94",
         "type": "github"
       },
       "original": {
@@ -189,12 +156,14 @@
     },
     "root": {
       "inputs": {
-        "chatgpt-desktop-app": "chatgpt-desktop-app",
-        "claude-desktop": "claude-desktop",
+        "ableton-linux": "ableton-linux",
         "hytale-flake": "hytale-flake",
         "lanzaboote": "lanzaboote",
+        "nixos-hardware": "nixos-hardware",
+        "nixpkgs": "nixpkgs",
         "maccel": "maccel",
-        "nixpkgs": "nixpkgs_2"
+        "claude-desktop": "claude-desktop",
+        "chatgpt-desktop-app": "chatgpt-desktop-app"
       }
     },
     "rust-overlay": {
@@ -215,6 +184,80 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "maccel": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_m2"
+      },
+      "locked": {
+        "lastModified": 1785636477,
+        "narHash": "sha256-MCiEvAuwmg7pe8OzztV+H3EOK7LduaFpqiwOh4j0smo=",
+        "owner": "Gnarus-G",
+        "repo": "maccel",
+        "rev": "e398002eb6df8c7dcf0fe3fad66d0d05d6dcf1e2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Gnarus-G",
+        "repo": "maccel",
+        "type": "github"
+      }
+    },
+    "nixpkgs_m2": {
+      "locked": {
+        "lastModified": 1785571196,
+        "narHash": "sha256-KoTsyMQqnXQZq8deCEnu4QkyldkwH/bpMMhUcfMdGIw=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "148bab9c1c3c53136ecb44a6ea356a0ed5b39b06",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "claude-desktop": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1790682776,
+        "narHash": "sha256-u5LQQQ2o5jaoob1QhHd9W4ErK9mTPQ0UzPrk9PIeK3E=",
+        "owner": "nmcbride",
+        "repo": "claude-desktop-nix",
+        "rev": "03584ef67c46d4c72bf522f25cbeec02663d63de",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nmcbride",
+        "repo": "claude-desktop-nix",
+        "type": "github"
+      }
+    },
+    "chatgpt-desktop-app": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792193758,
+        "narHash": "sha256-ExBHeqwjYv2a8fmqi9+oR6WhsPInosMKmVLpAKGmj6c=",
+        "owner": "poeck",
+        "repo": "chatgpt-desktop-app-nix-flake",
+        "rev": "5ea0635f1142f03c821d4de289a9ce516f08c44e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "poeck",
+        "repo": "chatgpt-desktop-app-nix-flake",
         "type": "github"
       }
     }

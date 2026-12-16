@@ -7,8 +7,16 @@
       url = "github:nix-community/lanzaboote/v1.2.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     hytale-flake = {
       url = "github:swagtop/hytale-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    ableton-linux = {
+      url = "github:shibco/ableton-linux/1b1f596d17bb86675117f2ec315acd21b143e88c";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Windows-style mouse acceleration kernel module (see modules/mouse.nix).
@@ -33,7 +41,9 @@
       self,
       nixpkgs,
       lanzaboote,
+      nixos-hardware,
       hytale-flake,
+      ableton-linux,
       ...
     }:
     let
@@ -72,7 +82,7 @@
           };
         in
         {
-          packages = import ./packages.nix (pkgs // { inherit patches swaglib; });
+          packages = import ./packages.nix (pkgs // { inherit patches swaglib inputs; });
           formatter = pkgs.nixfmt-tree;
         };
 
@@ -92,9 +102,9 @@
               host
               // {
                 modules = host.modules or [ ] ++ [
-                  ./hosts/${name}/configuration.nix
                   moduleArgs
                   (swaglib.importDirectory { dir = ./modules/core; })
+                  ./hosts/${name}/configuration.nix
                 ];
               }
             )
@@ -146,8 +156,11 @@
             ./modules/dev.nix
             ./modules/gui.nix
             lanzaboote.nixosModules.lanzaboote
+            "${nixos-hardware}/common/cpu/intel"
           ];
-          files = { };
+          files.modules = [
+            ./modules/update-hytale-flake.nix
+          ];
         };
 
       flake.lib = swaglib // {

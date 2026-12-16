@@ -1,11 +1,9 @@
-# Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page
-# and in the NixOS manual (accessible by running ‘nixos-help’).
-
 {
   config,
   lib,
+  native,
   pkgs,
+  swaglib,
   ...
 }:
 let
@@ -17,21 +15,46 @@ in
     ./hardware-configuration.nix
   ];
 
-  swag.cache = {
-    enable = true;
-    mode = "host";
+  swag = {
+    native.march = "raptorlake";
+    cache = {
+      enable = true;
+      mode = "host";
+    };
   };
 
   # Set to garbage collect more often, as it has much more in its store.
   nix.gc.options = lib.mkForce "--delete-older-than 3d";
 
   # Bootloader.
-  boot.loader.grub.enable = true;
-  boot.loader.grub.device = "/dev/sda";
-  boot.loader.grub.useOSProber = true;
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.editor = false;
 
   networking.hostName = "files";
   networking.wireless.enable = lib.mkForce false;
+
+  # Turn off screen.
+  services.logind.settings.Login = {
+    HandleLidSwitch = "ignore";
+    HandleLidSwitchExternalPower = "ignore";
+    HandleLidSwitchDocked = "ignore";
+  };
+  boot.kernelParams = [ "consoleblank=60" ];
+
+  # ZFS.
+  boot.kernelPackages = swaglib.latestZfsCompatible { inherit pkgs config; };
+  boot.zfs = {
+    package = native.zfs;
+    forceImportRoot = false;
+  };
+  services.zfs.autoScrub.enable = true;
+  networking.hostId = "8425e349";
+
+  # Power management.
+  services.auto-cpufreq.enable = true;
+  services.power-profiles-daemon.enable = false;
+  services.tlp.enable = true;
+  services.thermald.enable = true;
 
   # Enable networking
   networking.networkmanager.enable = true;
@@ -59,8 +82,6 @@ in
 
   environment.systemPackages = with pkgs; [ ];
 
-  zramSwap.enable = true;
-
   # Enable the OpenSSH daemon.
   services.openssh.enable = true;
 
@@ -72,6 +93,48 @@ in
       443
     ];
     # allowedUDPPorts = [ ... ];
+  };
+
+  services.forgejo = {
+    enable = true;
+    settings = {
+      server = {
+        LANDING_PAGE = "/thedb";
+        DOMAIN = "git.spirre.vip";
+        ROOT_URL = "https://git.spirre.vip/";
+      };
+      service = {
+        DISABLE_REGISTRATION = true;
+      };
+    };
+  };
+  systemd.tmpfiles.rules =
+    let
+      cfg = config.services.forgejo;
+
+      header = pkgs.writeText "header.tmpl" ''
+        <style>
+          a:has(> .octicon-star),
+          a:has(> .octicon-star-fill),
+          a:has(> .octicon-repo-forked),
+          .profile-avatar-name > div:has(a[href$="?tab=followers"]),
+          .extra.content:has(.octicon-calendar),
+          .repo-buttons {
+              display: none !important;
+          }
+        </style>
+      '';
+    in
+    [
+      "d '${cfg.customDir}/templates' 0750 ${cfg.user} ${cfg.group} - -"
+      "d '${cfg.customDir}/templates/custom' 0750 ${cfg.user} ${cfg.group} - -"
+      "L+ '${cfg.customDir}/templates/custom/header.tmpl' - - - - ${header}"
+    ];
+
+  services.thelounge = {
+    enable = true;
+    public = false;
+    port = 1337;
   };
 
   security.acme = {
@@ -98,7 +161,14 @@ in
         )
         {
           "spirre.vip".locations."/".return = "301 https://www.spirre.vip$request_uri";
-          "www.spirre.vip".locations."/f/".alias = "/srv/data/files/";
+          "www.spirre.vip".locations = {
+            "= /".extraConfig = "rewrite ^ /f/lazy.png last;";
+            "/f/".alias = "/srv/data/files/";
+          };
+
+          "git.spirre.vip".locations."/".proxyPass = "http://localhost:3000";
+
+          "irc.spirre.vip".locations."/".proxyPass = "http://localhost:1337";
 
           "cache.spirre.vip".locations."/" = {
             proxyPass = "http://localhost:5000";
@@ -131,16 +201,11 @@ in
         "hosts deny" = "0.0.0.0/0";
         "guest account" = "nobody";
         "map to guest" = "Bad User";
-      };
-      "delemappppe" = {
-        "path" = "/home/thedb/delemappe";
         "browseable" = "yes";
         "read only" = "no";
-        "guest ok" = "no";
+        "guest ok" = "yes";
         "create mask" = "0666";
         "directory mask" = "0777";
-        "force user" = "thedb";
-        "force group" = "nogroup";
       };
     }
     //
@@ -149,11 +214,6 @@ in
           name: value:
           value
           // {
-            "browseable" = "yes";
-            "read only" = "no";
-            "guest ok" = "yes";
-            "create mask" = "0666";
-            "directory mask" = "0777";
             "force user" = "jellyfin";
             "force group" = "nogroup";
           }
@@ -163,7 +223,14 @@ in
           movies.path = "/srv/data/media/movies";
           shows.path = "/srv/data/media/shows";
           books.path = "/srv/data/media/books";
-        };
+        }
+    // {
+      files = {
+        path = "/srv/data/files";
+        "force user" = "thedb";
+        "force group" = "users";
+      };
+    };
   };
 
   services.samba-wsdd = {

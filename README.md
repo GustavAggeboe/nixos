@@ -20,7 +20,7 @@ To install an existing, non-flake `/etc/nixos` configuration into the structure
 of this flake, one can run:
 
 ```sh
-nix run github:swagtop/nixos#install --extra-experimental-features 'nix-command flakes'
+nix run git+https://git.spirre.vip/thedb/nixos#install --extra-experimental-features 'nix-command flakes'
 ```
 
 This script exists mostly for my own usage, to quickly enroll any new computers

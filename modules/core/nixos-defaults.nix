@@ -6,7 +6,7 @@
   ...
 }:
 let
-  cfg = config.swag.default-nixos;
+  cfg = config.swag.nixos-defaults;
 
   shellAliases = {
     # Update.
@@ -80,7 +80,7 @@ let
 in
 {
   options = {
-    swag.default-nixos.enable = lib.mkOption {
+    swag.nixos-defaults.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
     };
@@ -110,6 +110,13 @@ in
       daemonCPUSchedPolicy = "idle";
       daemonIOSchedClass = "idle";
       daemonIOSchedPriority = 7;
+    };
+
+    # Use earlyoom instead of systemd-oomd.
+    systemd.oomd.enable = lib.mkForce false;
+    services.earlyoom = {
+      enable = lib.mkForce true;
+      freeMemThreshold = 5;
     };
 
     systemd.services."fetch-nixpkgs-tarball-on-startup" = {

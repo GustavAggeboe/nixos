@@ -161,8 +161,8 @@ in
       # Media.
       celluloid
 
-      # IRC client.
-      polari
+      # IRC client(s).
+      swagpkgs.irc
 
       # Music client.
       finamp

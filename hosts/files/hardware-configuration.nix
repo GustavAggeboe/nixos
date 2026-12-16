@@ -4,38 +4,79 @@
 {
   config,
   lib,
-  modulesPath,
   pkgs,
+  modulesPath,
   ...
 }:
+
 {
   imports = [
-    (modulesPath + "/profiles/qemu-guest.nix")
+    (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
   boot.initrd.availableKernelModules = [
-    "ata_piix"
-    "uhci_hcd"
-    "virtio_pci"
-    "virtio_scsi"
+    "xhci_pci"
+    "thunderbolt"
+    "nvme"
+    "usb_storage"
     "sd_mod"
-    "sr_mod"
   ];
   boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
   fileSystems."/" = {
-    device = "/dev/disk/by-uuid/dfcaa4e2-6eed-48e9-8b5b-91977c56d864";
-    fsType = "ext4";
+    device = "zpool/root";
+    fsType = "zfs";
+    options = [ "zfsutil" ];
   };
 
-  fileSystems."/srv/data" = {
-    device = "/dev/disk/by-uuid/6f99d64b-9bf8-4140-a5c1-1bb18a625f14";
-    fsType = "ext4";
+  fileSystems."/nix" = {
+    device = "zpool/nix";
+    fsType = "zfs";
+    options = [ "zfsutil" ];
   };
 
-  swapDevices = [ ];
+  fileSystems."/var" = {
+    device = "zpool/var";
+    fsType = "zfs";
+    options = [ "zfsutil" ];
+  };
+
+  fileSystems."/home" = {
+    device = "zpool/home";
+    fsType = "zfs";
+    options = [ "zfsutil" ];
+  };
+
+  fileSystems."/srv/data/media" = {
+    device = "zpool/media";
+    fsType = "zfs";
+    options = [ "zfsutil" ];
+  };
+
+  fileSystems."/srv/data/files" = {
+    device = "zpool/files";
+    fsType = "zfs";
+    options = [ "zfsutil" ];
+  };
+
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-uuid/5937-466F";
+    fsType = "vfat";
+    options = [
+      "fmask=0022"
+      "dmask=0022"
+    ];
+  };
+
+  swapDevices = [
+    {
+      device = "/dev/disk/by-partuuid/30306427-cd5f-42a6-bb2c-7178d461a3cf";
+      randomEncryption = true;
+    }
+  ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+  hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }
