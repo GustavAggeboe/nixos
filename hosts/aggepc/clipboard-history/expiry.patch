@@ -1,0 +1,143 @@
+--- a/expiry.js
++++ b/expiry.js
+@@ -0,0 +1,10 @@
++// Unpinned history entries are dropped once they were last copied this long
++// ago. Added by the aggepc NixOS config (hosts/aggepc/clipboard-history.nix).
++export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
++
++// How often the open history is checked for expired entries
++export const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
++
++export function isExpired (entry, now = Date.now()) {
++    return !entry.isFavorite() && now - entry.copiedAt() > MAX_AGE_MS;
++}
+--- a/extension.js
++++ b/extension.js
+@@ -18,6 +18,7 @@
+ import { PrefsFields } from './constants.js';
+ import { Keyboard } from './keyboard.js';
+ import { boxLayoutOrientation } from './compat.js';
++import { isExpired, PRUNE_INTERVAL_MS } from './expiry.js';
+ 
+ const CLIPBOARD_TYPE = St.ClipboardType.CLIPBOARD;
+ 
+@@ -174,6 +175,7 @@
+             this._updateTopbarLayout();
+             this._setupListener();
+             this._setupHistoryIntervalClearing();
++            this._setupExpiry();
+             this.#historyLoaded = true;
+             // An import that was requested while the extension was off
+             this.#importHistory();
+@@ -936,6 +938,24 @@
+         this.#showElements();
+     }
+ 
++    _setupExpiry () {
++        this._removeExpiredEntries();
++        this._expiryIntervalId = setInterval(
++            () => this._removeExpiredEntries(), PRUNE_INTERVAL_MS);
++    }
++
++    _removeExpiredEntries () {
++        const now = Date.now();
++        const expired = this.clipItemsRadioGroup.filter(
++            item => isExpired(item.entry, now));
++
++        if (expired.length === 0) return;
++
++        expired.forEach(item => this._removeEntry(item, undefined, true));
++        this._updateCache();
++        this.#showElements();
++    }
++
+     _onMenuItemSelected (menuItem, autoSet) {
+         for (let otherMenuItem of menuItem.radioGroup) {
+             let clipContents = menuItem.clipContents;
+@@ -1068,6 +1088,9 @@
+             if (result) {
+                 for (let menuItem of this.clipItemsRadioGroup) {
+                     if (menuItem.entry.equals(result)) {
++                        // Copying it again restarts its expiry
++                        menuItem.entry.setCopiedAt(result.copiedAt());
++                        this._updateCache();
+                         this._selectMenuItem(menuItem, false);
+ 
+                         if (!menuItem.entry.isFavorite() && MOVE_ITEM_FIRST) {
+@@ -1985,6 +2008,7 @@
+         if (this._pastingResetTimeout) clearTimeout(this._pastingResetTimeout);
+         if (this._historyClearTimeoutId) clearTimeout(this._historyClearTimeoutId);
+         if (this._timerIntervalId) clearInterval(this._timerIntervalId);
++        if (this._expiryIntervalId) clearInterval(this._expiryIntervalId);
+         if (this._blinkAnimationTimeout) clearTimeout(this._blinkAnimationTimeout);
+     }
+ 
+--- a/registry.js
++++ b/registry.js
+@@ -2,6 +2,7 @@
+ import Gio from 'gi://Gio';
+ import St from 'gi://St';
+ import { PrefsFields } from './constants.js';
++import { isExpired } from './expiry.js';
+ 
+ const FileQueryInfoFlags = Gio.FileQueryInfoFlags;
+ const FileCopyFlags = Gio.FileCopyFlags;
+@@ -26,7 +27,8 @@
+         for (let entry of entries) {
+             const item = {
+                 favorite: entry.isFavorite(),
+-                mimetype: entry.mimetype()
++                mimetype: entry.mimetype(),
++                copied: entry.copiedAt()
+             };
+ 
+             registryContent.push(item);
+@@ -140,6 +142,15 @@
+                                 clipboardEntries = clipboardEntries
+                                     .filter(entry => entry !== null);
+ 
++                                // Drop unpinned entries that have expired
++                                // since the history was last written
++                                const now = Date.now();
++                                clipboardEntries = clipboardEntries.filter(entry => {
++                                    if (!isExpired(entry, now)) return true;
++                                    if (entry.isImage()) this.deleteEntryFile(entry);
++                                    return false;
++                                });
++
+                                 if (isOversized) {
+                                     const favorites = clipboardEntries
+                                         .filter(entry => entry.isFavorite());
+@@ -305,6 +316,8 @@
+     #mimetype;
+     #bytes;
+     #favorite;
++    // When this was last copied, in ms since the epoch
++    #copiedAt = Date.now();
+     #cachedHash = null;
+     #cachedString = null;
+ 
+@@ -362,6 +375,8 @@
+ 
+         const entry = new ClipboardEntry(mimetype, bytes, favorite);
+         if (jsonEntry.tag) entry.setTag(jsonEntry.tag);
++        // Entries saved before timestamps existed count as copied now
++        if (Number.isFinite(jsonEntry.copied)) entry.setCopiedAt(jsonEntry.copied);
+         return entry;
+     }
+ 
+@@ -396,6 +411,14 @@
+         return this.#favorite;
+     }
+ 
++    copiedAt () {
++        return this.#copiedAt;
++    }
++
++    setCopiedAt (time) {
++        this.#copiedAt = time;
++    }
++
+     set favorite (val) {
+         this.#favorite = !!val;
+     }

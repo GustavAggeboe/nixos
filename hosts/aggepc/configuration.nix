@@ -329,6 +329,7 @@ in
       ./waydroid.nix
       # Older GC 11.0.3 GPU firmware; see the file for the WoW GPU-hang crashes.
       ./navi32-firmware-pin.nix
+      ./clipboard-history.nix
     ];
 
   # Opt into upstream's swag linker. This replaces the old top-level
