@@ -114,12 +114,11 @@ in
 
       header = pkgs.writeText "header.tmpl" ''
         <style>
-          a[aria-label*="stars"],
-          a[aria-label*="forks"],
-          a[href$="?tab=stars"],
+          a:has(> .octicon-star),
+          a:has(> .octicon-star-fill),
+          a:has(> .octicon-repo-forked),
           .profile-avatar-name > div:has(a[href$="?tab=followers"]),
-          .flex-item-body:has(.octicon-calendar),
-          li:has(> .octicon-calendar),
+          .extra.content:has(.octicon-calendar),
           .repo-buttons {
               display: none !important;
           }
