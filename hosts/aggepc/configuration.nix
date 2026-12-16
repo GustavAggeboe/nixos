@@ -327,6 +327,8 @@ in
       ./hardware-configuration.nix
       # Android container running WhatsApp for the gustav-whatsapp MCP.
       ./waydroid.nix
+      # Older GC 11.0.3 GPU firmware; see the file for the WoW GPU-hang crashes.
+      ./navi32-firmware-pin.nix
     ];
 
   # Opt into upstream's swag linker. This replaces the old top-level
