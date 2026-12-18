@@ -410,6 +410,20 @@ in
   #     Check with `ethtool enp7s0 | grep Wake-on`: "g" is armed, "d" is not.
   networking.interfaces.enp7s0.wakeOnLan.enable = true;
 
+  # NetBird: WireGuard overlay used to reach the PiKVM at Gustav's dad's house.
+  # Both ends sit behind CGNAT, so nothing inbound works and a plain port
+  # forward is not an option; NetBird traverses it from both sides.
+  #
+  # This machine enrolls interactively (`netbird up`, SSO in a browser). The
+  # PiKVM deliberately does NOT: the account has Peer Session Expiration on at
+  # 24h, which only applies to SSO-registered peers, so a headless box enrolled
+  # that way would drop off the network after a day with no way to log back in.
+  # It is enrolled with a setup key instead.
+  #
+  # `enable` is the backward-compatible alias for services.netbird.clients.default
+  # (interface wt0, port 51820). The peer address is 100.70.11.44 / pikvm.netbird.cloud.
+  services.netbird.enable = true;
+
   # Set your time zone.
   time.timeZone = "Europe/Amsterdam";
 
