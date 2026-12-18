@@ -190,7 +190,7 @@ let
   # up later.
   #
   # A fresh, ORDERED restart with the Clarett present relinks correctly every time
-  # (verified live): easyeffects re-selects the Clarett (priority 2000), then
+  # (verified live): easyeffects re-selects the Clarett (priority 3000), then
   # gsr-mic-boost re-pins to the now-present easyeffects_source (a plain
   # `systemctl restart easyeffects` is NOT enough — its bindsTo bounce of
   # gsr-mic-boost races easyeffects_source and can leave the boost on the raw
@@ -936,7 +936,53 @@ in
   };
 
   # Wispr Flow's tests (wispr-flow.nix); a rebuild fails if they fail.
-  system.checks = [ wispr-flow.tests.pill-on-primary ];
+  # audio-input-priorities: a rebuild fails if the WirePlumber rules no longer
+  # rank the Clarett above every automatically ranked ALSA source, or rank a
+  # fallback mic at or below gsr_mic_boost (0) or above the Clarett.
+  system.checks = [
+    wispr-flow.tests.pill-on-primary
+    (
+      let
+        rules =
+          config.services.pipewire.wireplumber.extraConfig."51-clarett-default-input"."monitor.alsa.rules";
+        prio =
+          name:
+          (lib.findFirst (r: lib.any (m: m."node.name" or null == name) r.matches)
+            (throw "audio-input-priorities: no WirePlumber rule for ${name}")
+            rules
+          ).actions.update-props."priority.session";
+        clarett = prio "alsa_input.usb-Focusrite_Clarett__8Pre_00011584-00.multichannel-input";
+        fallbacks = {
+          webcam = prio "alsa_input.usb-046d_0825_C2C53110-02.mono-fallback";
+          onboard = prio "alsa_input.pci-0000_00_1f.3.analog-stereo";
+        };
+        # Highest automatic priority.session WirePlumber gives an ALSA source
+        # is a little above 2000 (onboard analog: 2009); keep a wide margin.
+        autoCeiling = 2500;
+        errors =
+          lib.optional (clarett <= autoCeiling)
+            "Clarett priority ${toString clarett} does not clear automatic ALSA priorities (> ${toString autoCeiling})"
+          ++ lib.concatLists (
+            lib.mapAttrsToList (
+              n: p:
+              lib.optional (p >= clarett) "${n} mic priority ${toString p} is not below the Clarett (${toString clarett})"
+              ++ lib.optional (p <= 0) "${n} mic priority ${toString p} is not above gsr_mic_boost (0)"
+            ) fallbacks
+          )
+          ++ lib.optional (fallbacks.onboard >= fallbacks.webcam)
+            "the empty onboard jack (${toString fallbacks.onboard}) outranks the webcam mic (${toString fallbacks.webcam})";
+      in
+      pkgs.runCommand "audio-input-priorities" { } (
+        if errors == [ ] then
+          "touch $out"
+        else
+          ''
+            ${lib.concatMapStrings (e: "echo ${lib.escapeShellArg "audio-input-priorities: ${e}"} >&2\n") errors}
+            exit 1
+          ''
+      )
+    )
+  ];
 
   # Carry the GStreamer plugin path across the rustdesk service's `sudo -u` hop
   # into the user session; sudo's env_reset would otherwise drop it.
@@ -1052,6 +1098,12 @@ in
     # `99-clarett-stereo` rule was removed with game_stereo, so give its input a
     # high priority.session (default source = highest priority) and demote the
     # webcam mic so it can never win the default again.
+    #
+    # 3000, not 2000: WirePlumber gives ALSA sources automatic priorities just
+    # above 2000 (the onboard analog input gets 2009), so at 2000 the empty
+    # onboard mic jack outranked the Clarett and EE recorded silence (seen
+    # 2026-12-17). 3000 keeps any automatically ranked source below it. The
+    # audio-input-priorities check (system.checks) enforces the order.
     wireplumber.extraConfig."51-clarett-default-input" = {
       "monitor.alsa.rules" = [
         {
@@ -1059,12 +1111,12 @@ in
             { "node.name" = "alsa_input.usb-Focusrite_Clarett__8Pre_00011584-00.multichannel-input"; }
           ];
           actions.update-props = {
-            "priority.session" = 2000;
+            "priority.session" = 3000;
             "node.description" = "Clarett+ 8Pre";
           };
         }
         {
-          # Webcam mic: last-resort fallback only — well below the Clarett (2000)
+          # Webcam mic: last-resort fallback only — well below the Clarett
           # so it never wins while the interface is on, but above gsr_mic_boost
           # (0) so that when the Clarett is absent EasyEffects falls back to this
           # real mic instead of looping through the boost.
@@ -1072,6 +1124,15 @@ in
             { "node.name" = "alsa_input.usb-046d_0825_C2C53110-02.mono-fallback"; }
           ];
           actions.update-props."priority.session" = 20;
+        }
+        {
+          # Onboard analog input (rear/front mic jack): nothing is plugged in,
+          # so it only ever captures silence. Below the webcam so a Clarett-less
+          # EE still falls back to a real mic, above gsr_mic_boost (0).
+          matches = [
+            { "node.name" = "alsa_input.pci-0000_00_1f.3.analog-stereo"; }
+          ];
+          actions.update-props."priority.session" = 10;
         }
       ];
     };
