@@ -581,7 +581,7 @@ in
     # decode on the GPU. Electron still rejects H.264 from radeonsi ("failed
     # initializing VaapiWrapper for profile h264 main") even with
     # VaapiIgnoreDriverChecks, so H.264 streams fall back to OpenH264 in
-    # software; see the discord-openh264 tmpfiles rules below for that fix.
+    # software; see the discord-openh264 note below.
     (discord.override {
       commandLineArgs = lib.concatStringsSep " " [
         "--ignore-gpu-blocklist"
@@ -939,6 +939,8 @@ in
   # audio-input-priorities: a rebuild fails if the WirePlumber rules no longer
   # rank the Clarett above every automatically ranked ALSA source, or rank a
   # fallback mic at or below gsr_mic_boost (0) or above the Clarett.
+  # discord-folders-writable: a rebuild fails if any tmpfiles rule touches
+  # ~/.config/discord again (a read-only openh264 folder broke all voice).
   system.checks = [
     wispr-flow.tests.pill-on-primary
     (
@@ -982,6 +984,21 @@ in
           ''
       )
     )
+    (
+      let
+        bad = lib.filter (lib.hasInfix ".config/discord") config.systemd.tmpfiles.rules;
+      in
+      pkgs.runCommand "discord-folders-writable" { } (
+        if bad == [ ] then
+          "touch $out"
+        else
+          ''
+            echo "discord-folders-writable: tmpfiles must not manage Discord's folders (see discord-openh264):" >&2
+            ${lib.concatMapStrings (r: "echo ${lib.escapeShellArg "  ${r}"} >&2\n") bad}
+            exit 1
+          ''
+      )
+    )
   ];
 
   # Carry the GStreamer plugin path across the rustdesk service's `sudo -u` hop
@@ -1012,19 +1029,13 @@ in
   };
 
   # discord-openh264: Discord decodes H.264 Go Live streams with OpenH264
-  # from ~/.config/discord/discord_asset_cache/openh264/ and asks for
-  # libopenh264-2.5.1-linux64.7.so, but it only downloads 2.7.0 (.8 ABI) and
-  # its startup cleanup deletes 2.5.1 as "unused". Every H.264 stream then
-  # failed with "Stream failed to start" (error 2012) while AV1 worked.
-  # Point that filename at nixpkgs' OpenH264 (same libopenh264.so.7 ABI; the
-  # reference also keeps it from being garbage-collected) and make the folder
-  # read-only so the cleanup can't delete it. Downside: Discord can't drop new
-  # OpenH264 versions in there. If streams break again after a Discord update,
-  # check which "libopenh264-path" ~/.config/discord/logs/discord-webrtc_0 asks for.
-  systemd.tmpfiles.rules = [
-    "d /home/gustav/.config/discord/discord_asset_cache/openh264 0555 gustav users -"
-    "L+ /home/gustav/.config/discord/discord_asset_cache/openh264/libopenh264-2.5.1-linux64.7.so - - - - ${pkgs.openh264}/lib/libopenh264.so.7"
-  ];
+  # from ~/.config/discord/discord_asset_cache/openh264/. Older clients asked
+  # for libopenh264-2.5.1 but only downloaded 2.7.0, so a tmpfiles rule used
+  # to symlink 2.5.1 to nixpkgs' OpenH264 and make that folder read-only.
+  # Discord 1.0.173 downloads 2.5.1 itself; the read-only folder made that
+  # fail with EACCES while joining voice, the DAVE (E2EE) key package was
+  # never sent, and nobody in a call could hear anybody. Don't put that
+  # rule back: leave the folder writable and let Discord manage it.
 
   users.users.gustav = {
     isNormalUser = true;
