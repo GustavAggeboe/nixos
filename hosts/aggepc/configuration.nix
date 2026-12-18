@@ -73,213 +73,6 @@ let
           --initial-tool brush
   '';
 
-  # The replay buffer records the mic from the "gsr_mic_boost" virtual source
-  # (a gain-boosted filter-chain fed by Easy Effects' processed "easyeffects_source"
-  # — created by the gsr-mic-boost.service filter-chain process below). That
-  # service starts only after easyeffects has registered easyeffects_source, so
-  # the boost links its upstream cleanly. gsr-replay is ordered after it, but the
-  # service being "started" only means the process forked — the PipeWire node can
-  # take a moment more to enumerate — so also poll (up to ~30s) until gsr can see
-  # the boost source before launching the recorder.
-  #
-  # On timeout we exit NON-ZERO so the unit's `Restart=on-failure` retries the
-  # whole service rather than launching gpu-screen-recorder against a missing
-  # `gsr_mic_boost` (which makes gsr exit immediately and crash-loop, leaving no
-  # replay buffer for Alt+F10 to save).
-  gsrWaitForMic = pkgs.writeShellScript "gsr-wait-for-mic-boost" ''
-    for _ in $(seq 1 60); do
-      if ${pkgs.gpu-screen-recorder}/bin/gpu-screen-recorder --list-audio-devices \
-           | ${pkgs.gnugrep}/bin/grep -q '^gsr_mic_boost|'; then
-        exit 0
-      fi
-      sleep 0.5
-    done
-    echo "gsr-replay: gsr_mic_boost not found after timeout; failing so the unit retries" >&2
-    exit 1
-  '';
-
-  # Recording-only mic boost, run as its OWN PipeWire client process (see
-  # gsr-mic-boost.service). The screen recorder should capture the mic louder
-  # than everyone else hears it WITHOUT changing the level other apps
-  # (Discord/Firefox) get from "easyeffects_source". So tap the processed Easy
-  # Effects source through a filter-chain that applies a fixed linear amplitude
-  # gain (the `Mult` control — 1.0 = unity, higher = louder) and expose the
-  # result as a separate virtual source "gsr_mic_boost" that ONLY gsr-replay
-  # records. `node.passive` on the capture side keeps the filter idle until gsr
-  # actually opens it, so it costs nothing when not recording.
-  #
-  # Why a dedicated `pipewire -c` process instead of loading this filter-chain as
-  # a `context.module` in the main daemon (services.pipewire.extraConfig): the
-  # in-daemon module is created at daemon start, BEFORE easyeffects registers
-  # easyeffects_source, so with the target pinned it silently fails to appear and
-  # the boosted mic is missing on every boot. The old workaround restarted the
-  # whole pipewire/wireplumber stack at login to force a reload — but that ripped
-  # the PipeWire connection out from under the already-running easyeffects, which
-  # core-dumped and came back with its output chain mis-routed, so speaker output
-  # was silent until you manually reselected the sink. Running the filter-chain
-  # as a separate client started AFTER easyeffects removes both problems: nothing
-  # restarts the daemon, and easyeffects_source already exists so the boost links
-  # first try.
-  gsrMicBoostConf = pkgs.writeText "gsr-mic-boost.conf" ''
-    context.properties = { log.level = 0 }
-    context.spa-libs = {
-      audio.convert.* = audioconvert/libspa-audioconvert
-      support.*       = support/libspa-support
-    }
-    context.modules = [
-      { name = libpipewire-module-rt args = { } flags = [ ifexists nofail ] }
-      { name = libpipewire-module-protocol-native }
-      { name = libpipewire-module-client-node }
-      { name = libpipewire-module-adapter }
-      { name = libpipewire-module-filter-chain
-        args = {
-          node.description = "GSR Mic Boost"
-          media.name       = "GSR Mic Boost"
-          filter.graph = {
-            nodes = [
-              { type = builtin name = gain_FL label = linear control = { Mult = 2.0 Add = 0.0 } }
-              { type = builtin name = gain_FR label = linear control = { Mult = 2.0 Add = 0.0 } }
-            ]
-            inputs  = [ "gain_FL:In" "gain_FR:In" ]
-            outputs = [ "gain_FL:Out" "gain_FR:Out" ]
-          }
-          audio.position = [ FL FR ]
-          capture.props = {
-            node.name         = gsr_mic_boost.input
-            # Run only while gsr is recording this node.
-            node.passive      = true
-            # Always pull from the Easy Effects processed mic, never follow the
-            # default source (`node.dont-reconnect` makes the pin sticky). This
-            # process starts after easyeffects, so the target already exists.
-            target.object     = easyeffects_source
-            node.dont-reconnect = true
-            stream.dont-remix = true
-          }
-          playback.props = {
-            node.name        = gsr_mic_boost
-            node.description = "GSR Mic Boost"
-            media.class      = Audio/Source
-            audio.position   = [ FL FR ]
-            # Keep it out of normal app/default selection — only gsr records it
-            # (gsr targets it by node.name, which ignores priority). This MUST be
-            # lower than every real capture source: EasyEffects' input follows the
-            # highest-priority source, so if the boost ever outranks the real mic
-            # while the Clarett is absent, EE links its input to gsr_mic_boost —
-            # and since the boost taps easyeffects_source (EE's own output) that
-            # closes a silent feedback loop with no hardware mic in it. Was 100,
-            # which beat the demoted webcam (0) and caused exactly that loop; 0 so
-            # it never wins (the webcam, bumped to 20 below, is the last resort).
-            priority.session = 0
-          }
-        }
-      }
-    ]
-  '';
-
-  # Fix for: "Easy Effects Source stops working when I power the interface on
-  # AFTER the PC is already running" (works fine when it's on before boot).
-  #
-  # EasyEffects picks its input device ONCE at startup and does not move it when a
-  # higher-priority device appears later. If the Clarett is absent when EE starts
-  # (powered on late, or a slow/again USB enumeration — observed enumerating ~38s
-  # after EE on a normal boot), EE grabs the best source that exists at that
-  # instant and stays there. With the boost priority bug above that was
-  # gsr_mic_boost, which taps EE's own easyeffects_source → a silent feedback loop
-  # (Clarett capture completely unlinked); after the priority fix it falls back to
-  # the webcam. Either way the real mic never gets linked when the Clarett shows
-  # up later.
-  #
-  # A fresh, ORDERED restart with the Clarett present relinks correctly every time
-  # (verified live): easyeffects re-selects the Clarett (priority 3000), then
-  # gsr-mic-boost re-pins to the now-present easyeffects_source (a plain
-  # `systemctl restart easyeffects` is NOT enough — its bindsTo bounce of
-  # gsr-mic-boost races easyeffects_source and can leave the boost on the raw
-  # Clarett), then gsr-replay reattaches. This script performs that reconcile, but
-  # only when needed: it no-ops when EE's input is already the Clarett (the normal
-  # "interface on before boot" path). Invoked from two places — a udev rule on the
-  # Clarett's USB add (hot-plug), and a once-at-login user service (boot) — see the
-  # systemd units below.
-  clarettAudioReconcile = pkgs.writeShellScript "clarett-audio-reconcile" ''
-    set -u
-    export PATH="${lib.makeBinPath [ pkgs.pipewire config.systemd.package pkgs.gnugrep pkgs.gawk pkgs.coreutils ]}"
-    # gustav is the single normal user (uid 1000); its user PipeWire socket and
-    # user systemd manager live under this runtime dir. `systemctl --user` and the
-    # user graph need only XDG_RUNTIME_DIR, so this script works both as a user
-    # service and as a root-started `User=gustav` system service (the udev half).
-    export XDG_RUNTIME_DIR="/run/user/1000"
-    CAP="alsa_input.usb-Focusrite_Clarett__8Pre_00011584-00.multichannel-input"
-
-    log() { echo "clarett-reconcile: $*"; }
-
-    # No graphical session yet (Clarett present at early-boot coldplug, or plugged
-    # in at the login screen) → nothing to reconcile; the session's own startup or
-    # a later USB event will handle it.
-    if [ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ]; then
-      log "no user PipeWire socket — not logged in; skipping"
-      exit 0
-    fi
-
-    # True when EasyEffects' input chain head is fed by the Clarett capture.
-    ee_on_clarett() {
-      pw-link -l 2>/dev/null | awk -v cap="$CAP:capture_AUX0" '
-        /^[^[:space:]]/ { inblk = (index($0, cap) == 1) }
-        inblk && /\|-> ee_sie_[^:]*:input/ { found = 1 }
-        END { exit found ? 0 : 1 }
-      '
-    }
-
-    # 1. The USB add fires before PipeWire has created the capture node — wait for
-    #    it to appear (up to ~30s).
-    for _ in $(seq 1 60); do
-      pw-link -o 2>/dev/null | grep -Fq "$CAP:capture_AUX0" && break
-      sleep 0.5
-    done
-    if ! pw-link -o 2>/dev/null | grep -Fq "$CAP:capture_AUX0"; then
-      log "Clarett capture node never appeared — giving up"
-      exit 0
-    fi
-
-    # 2. Wait for EasyEffects to be up with its input chain, then let it settle so
-    #    a mid-startup EE is not mistaken for a broken one.
-    for _ in $(seq 1 60); do
-      if systemctl --user is-active --quiet easyeffects.service \
-         && pw-link -i 2>/dev/null | grep -q "ee_sie_.*:input_FL"; then
-        break
-      fi
-      sleep 0.5
-    done
-    sleep 2
-
-    # 3. Already correct → done (normal "interface on before boot" path).
-    if ee_on_clarett; then
-      log "EasyEffects input already on the Clarett — nothing to do"
-      exit 0
-    fi
-
-    # 4. Wrong (loop / webcam fallback / unlinked) → known-good ordered restart.
-    log "EasyEffects input is NOT on the Clarett — performing ordered restart"
-    systemctl --user restart easyeffects.service
-    for _ in $(seq 1 60); do
-      pw-link -o 2>/dev/null | grep -Fq "easyeffects_source:capture_FL" && break
-      sleep 0.5
-    done
-    # bindsTo already bounced gsr-mic-boost when EE restarted, but that bounce
-    # races easyeffects_source; restart it again now that the source is up so it
-    # re-pins to the processed mic rather than the raw Clarett.
-    systemctl --user restart gsr-mic-boost.service
-    for _ in $(seq 1 60); do
-      pw-link -l 2>/dev/null | awk '
-        /^easyeffects_source:capture_FL/ { inblk = 1; next }
-        /^[^[:space:]]/ { inblk = 0 }
-        inblk && /\|-> gsr_mic_boost\.input/ { found = 1 }
-        END { exit found ? 0 : 1 }
-      ' && break
-      sleep 0.5
-    done
-    systemctl --user restart gsr-replay.service
-    log "ordered restart complete"
-  '';
-
   # nixpkgs' `rustdesk` (sciter) wrapper builds its GStreamer plugin path from
   # buildInputs and omits `pipewire` — so Wayland screen capture fails with
   # "Failed to create element from factory name" (missing `pipewiresrc`).
@@ -330,6 +123,8 @@ in
       # Older GC 11.0.3 GPU firmware; see the file for the WoW GPU-hang crashes.
       ./navi32-firmware-pin.nix
       ./clipboard-history.nix
+      # PipeWire, WirePlumber, EasyEffects and the recording mic boost.
+      ./audio.nix
     ];
 
   # Opt into upstream's swag linker. This replaces the old top-level
@@ -714,138 +509,30 @@ in
   # child and breaks KMS capture ("failed to get kms ... no drm found"), after
   # which all saves silently produce nothing. The flag targets only the main
   # gpu-screen-recorder process, which is what interprets SIGUSR1 as "save".
-  # The recording-only mic boost filter-chain (gsrMicBoostConf above), run as its
-  # own PipeWire client process. Started AFTER easyeffects so its upstream
-  # "easyeffects_source" already exists and the boost links first try — no daemon
-  # restart, no race. `bindsTo` easyeffects so if the effects daemon restarts,
-  # this re-runs and re-pins to the fresh easyeffects_source. gsr-replay is
-  # ordered after this so the replay buffer never starts without the boosted mic.
-  systemd.user.services.gsr-mic-boost = {
-    description = "GSR Mic Boost — recording-only gain filter-chain (PipeWire client)";
-    wantedBy = [ "graphical-session.target" ];
-    partOf = [ "graphical-session.target" ];
-    bindsTo = [ "easyeffects.service" ];
-    after = [
-      "graphical-session.target"
-      "pipewire.service"
-      "wireplumber.service"
-      "easyeffects.service"
-    ];
-    wants = [ "pipewire.service" "wireplumber.service" ];
-    serviceConfig = {
-      ExecStart = "${pkgs.pipewire}/bin/pipewire -c ${gsrMicBoostConf}";
-      # PipeWire/easyeffects may still be settling at login; retry until the
-      # upstream source is there to link.
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
-  };
-
   systemd.user.services.gsr-replay = {
     description = "GPU Screen Recorder — rolling 5-minute replay buffer";
     wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
-    # Start after easyeffects so its "easyeffects_source" mic node exists; the
-    # gsrWaitForMic ExecStartPre below additionally waits for the node to be
-    # registered (the service is "started" the moment the process forks, before
-    # the PipeWire node is up).
-    # Order after pipewire/wireplumber (which build the node graph) AND
-    # gsr-mic-boost (the filter-chain client that creates the gsr_mic_boost
-    # source this recorder captures). Without the explicit pipewire/wireplumber
-    # ordering a rebuild that restarts the audio stack can leave gsr-replay
-    # started against a not-yet-loaded gsr_mic_boost node.
+    # gsr records from pipewire-pulse. The gsr_mic_boost source it records
+    # exists as soon as PipeWire is up (audio.nix), so ordering after the audio
+    # daemons is all it needs. It does NOT wait for EasyEffects: the boost
+    # carries silence until EasyEffects' source appears, then WirePlumber links
+    # it, and the recording picks the mic up without a restart.
     after = [
       "graphical-session.target"
       "pipewire.service"
+      "pipewire-pulse.service"
       "wireplumber.service"
-      "easyeffects.service"
-      "gsr-mic-boost.service"
     ];
-    wants = [
-      "pipewire.service"
-      "wireplumber.service"
-      "easyeffects.service"
-      "gsr-mic-boost.service"
-    ];
+    wants = [ "pipewire.service" "pipewire-pulse.service" "wireplumber.service" ];
     serviceConfig = {
-      ExecStartPre = [
-        "${pkgs.coreutils}/bin/mkdir -p ${gsrReplayDir}"
-        "${gsrWaitForMic}"
-      ];
-      # The mic tracks use "easyeffects_source" (Easy Effects' processed virtual
-      # source) instead of "default_input", so recordings get the noise-
-      # suppressed mic. Track layout: Mixed (desktop+mic), Desktop, Microphone.
+      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${gsrReplayDir}";
+      # Track layout: Mixed (desktop+mic), Desktop, Microphone. The mic is
+      # gsr_mic_boost: EasyEffects' processed (noise-suppressed) mic, louder.
       ExecStart = "${pkgs.gpu-screen-recorder}/bin/gpu-screen-recorder -w DP-1 -c mkv -k hevc -f 60 -r 300 -restart-replay-on-save yes -a \"default_output|gsr_mic_boost\" -a default_output -a gsr_mic_boost -sc ${gsrSaveScript} -o ${gsrReplayDir}/";
-      # Retry if the portal/PipeWire isn't ready yet at login.
+      # Retry if the screen-capture portal isn't ready yet at login.
       Restart = "on-failure";
       RestartSec = 5;
-    };
-  };
-
-  # Autostart Easy Effects in the background on login so its effects (input
-  # noise suppression via RNNoise, etc.) are applied without opening the GUI.
-  # The `easyeffects` package ships neither a systemd user unit nor an XDG
-  # autostart entry, so nothing launched it before — installing the package
-  # alone only put it in the app menu. `--gapplication-service` runs it
-  # headless (no window), loading the last-used preset/state from the GUI.
-  systemd.user.services.easyeffects = {
-    description = "Easy Effects — audio effects daemon (background service)";
-    wantedBy = [ "graphical-session.target" ];
-    partOf = [ "graphical-session.target" ];
-    # Order after BOTH pipewire and wireplumber: pipewire provides the sink, but
-    # wireplumber is what actually builds the node graph. If EasyEffects starts
-    # while the graph is still settling it can fail to link its sink monitor into
-    # the first output plugin (easyeffects_sink:monitor -> ee_soe_*), leaving the
-    # output chain headless and producing silence even though every node exists.
-    after = [ "graphical-session.target" "pipewire.service" "wireplumber.service" ];
-    wants = [ "pipewire.service" "wireplumber.service" ];
-    serviceConfig = {
-      ExecStart = "${pkgs.easyeffects}/bin/easyeffects --gapplication-service";
-      ExecStop = "${pkgs.easyeffects}/bin/easyeffects --quit";
-      # PipeWire/WirePlumber may not be ready yet at login; retry until they are.
-      Restart = "on-failure";
-      RestartSec = 5;
-    };
-  };
-
-  # Reconcile EasyEffects onto the Clarett (see clarettAudioReconcile above).
-  # BOOT half: run once shortly after login, ordered after the audio services, to
-  # catch a boot where the Clarett was present but EE still mis-picked its input
-  # (PipeWire node creation lagging EE's startup) — a case no later USB event
-  # would fire for. No-ops when EE is already on the Clarett.
-  systemd.user.services.clarett-audio-reconcile = {
-    description = "Reconcile EasyEffects input onto the Clarett (once at login)";
-    wantedBy = [ "graphical-session.target" ];
-    partOf = [ "graphical-session.target" ];
-    after = [
-      "graphical-session.target"
-      "pipewire.service"
-      "wireplumber.service"
-      "easyeffects.service"
-      "gsr-mic-boost.service"
-      "gsr-replay.service"
-    ];
-    wants = [ "easyeffects.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${clarettAudioReconcile}";
-    };
-  };
-
-  # HOT-PLUG half: the udev rule (services.udev.extraRules below) starts this
-  # whenever the Clarett+ 8Pre USB device appears — powered on after the PC, or a
-  # late/repeat enumeration. This is the fix for the reported symptom ("turn the
-  # interface on while the PC is already running"). Runs the SAME reconcile as
-  # user `gustav`; the script only needs XDG_RUNTIME_DIR (which it sets) to reach
-  # the user PipeWire graph and `systemctl --user`.
-  systemd.services.clarett-audio-reconcile = {
-    description = "Reconcile EasyEffects input onto the Clarett (on USB hot-plug)";
-    serviceConfig = {
-      Type = "oneshot";
-      User = "gustav";
-      ExecStart = "${clarettAudioReconcile}";
-      # The script polls up to ~30s for the capture node plus EE startup.
-      TimeoutStartSec = 120;
     };
   };
 
@@ -936,54 +623,13 @@ in
   };
 
   # Wispr Flow's tests (wispr-flow.nix); a rebuild fails if they fail.
-  # audio-input-priorities: a rebuild fails if the WirePlumber rules no longer
-  # rank the Clarett above every automatically ranked ALSA source, or rank a
-  # fallback mic at or below gsr_mic_boost (0) or above the Clarett.
+  # audio-chain: VM test of audio.nix (see audio-test.nix); a rebuild fails if
+  # the mic chain no longer relinks on its own after a late mic or a crash.
   # discord-folders-writable: a rebuild fails if any tmpfiles rule touches
   # ~/.config/discord again (a read-only openh264 folder broke all voice).
   system.checks = [
     wispr-flow.tests.pill-on-primary
-    (
-      let
-        rules =
-          config.services.pipewire.wireplumber.extraConfig."51-clarett-default-input"."monitor.alsa.rules";
-        prio =
-          name:
-          (lib.findFirst (r: lib.any (m: m."node.name" or null == name) r.matches)
-            (throw "audio-input-priorities: no WirePlumber rule for ${name}")
-            rules
-          ).actions.update-props."priority.session";
-        clarett = prio "alsa_input.usb-Focusrite_Clarett__8Pre_00011584-00.multichannel-input";
-        fallbacks = {
-          webcam = prio "alsa_input.usb-046d_0825_C2C53110-02.mono-fallback";
-          onboard = prio "alsa_input.pci-0000_00_1f.3.analog-stereo";
-        };
-        # Highest automatic priority.session WirePlumber gives an ALSA source
-        # is a little above 2000 (onboard analog: 2009); keep a wide margin.
-        autoCeiling = 2500;
-        errors =
-          lib.optional (clarett <= autoCeiling)
-            "Clarett priority ${toString clarett} does not clear automatic ALSA priorities (> ${toString autoCeiling})"
-          ++ lib.concatLists (
-            lib.mapAttrsToList (
-              n: p:
-              lib.optional (p >= clarett) "${n} mic priority ${toString p} is not below the Clarett (${toString clarett})"
-              ++ lib.optional (p <= 0) "${n} mic priority ${toString p} is not above gsr_mic_boost (0)"
-            ) fallbacks
-          )
-          ++ lib.optional (fallbacks.onboard >= fallbacks.webcam)
-            "the empty onboard jack (${toString fallbacks.onboard}) outranks the webcam mic (${toString fallbacks.webcam})";
-      in
-      pkgs.runCommand "audio-input-priorities" { } (
-        if errors == [ ] then
-          "touch $out"
-        else
-          ''
-            ${lib.concatMapStrings (e: "echo ${lib.escapeShellArg "audio-input-priorities: ${e}"} >&2\n") errors}
-            exit 1
-          ''
-      )
-    )
+    (import ./audio-test.nix { inherit pkgs; })
     (
       let
         bad = lib.filter (lib.hasInfix ".config/discord") config.systemd.tmpfiles.rules;
@@ -1087,68 +733,6 @@ in
   # Enable CUPS to print documents.
   # services.printing.enable = true;
 
-  # Enable sound with pipewire.
-  security.rtkit.enable = true;
-  services.pulseaudio.enable = false;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    pulse.enable = true;
-    # The recording-only mic boost is NOT loaded here as an in-daemon
-    # context.module — it races the daemon start (before easyeffects_source
-    # exists) and silently fails to appear. It runs instead as its own PipeWire
-    # client process started after easyeffects: see gsrMicBoostConf and
-    # systemd.user.services.gsr-mic-boost above.
-
-    # Keep the Focusrite Clarett+ 8Pre as the default CAPTURE device.
-    # EasyEffects follows the default source (verified: setting the default to
-    # the Clarett makes EE's input chain re-link to it immediately), so if the
-    # Clarett isn't the highest-priority source at login, EE grabs whatever is —
-    # in practice the Webcam C270's mono mic — and the real mic goes dead until
-    # the source is switched by hand. Nothing pinned the Clarett after the old
-    # `99-clarett-stereo` rule was removed with game_stereo, so give its input a
-    # high priority.session (default source = highest priority) and demote the
-    # webcam mic so it can never win the default again.
-    #
-    # 3000, not 2000: WirePlumber gives ALSA sources automatic priorities just
-    # above 2000 (the onboard analog input gets 2009), so at 2000 the empty
-    # onboard mic jack outranked the Clarett and EE recorded silence (seen
-    # 2026-12-17). 3000 keeps any automatically ranked source below it. The
-    # audio-input-priorities check (system.checks) enforces the order.
-    wireplumber.extraConfig."51-clarett-default-input" = {
-      "monitor.alsa.rules" = [
-        {
-          matches = [
-            { "node.name" = "alsa_input.usb-Focusrite_Clarett__8Pre_00011584-00.multichannel-input"; }
-          ];
-          actions.update-props = {
-            "priority.session" = 3000;
-            "node.description" = "Clarett+ 8Pre";
-          };
-        }
-        {
-          # Webcam mic: last-resort fallback only — well below the Clarett
-          # so it never wins while the interface is on, but above gsr_mic_boost
-          # (0) so that when the Clarett is absent EasyEffects falls back to this
-          # real mic instead of looping through the boost.
-          matches = [
-            { "node.name" = "alsa_input.usb-046d_0825_C2C53110-02.mono-fallback"; }
-          ];
-          actions.update-props."priority.session" = 20;
-        }
-        {
-          # Onboard analog input (rear/front mic jack): nothing is plugged in,
-          # so it only ever captures silence. Below the webcam so a Clarett-less
-          # EE still falls back to a real mic, above gsr_mic_boost (0).
-          matches = [
-            { "node.name" = "alsa_input.pci-0000_00_1f.3.analog-stereo"; }
-          ];
-          actions.update-props."priority.session" = 10;
-        }
-      ];
-    };
-  };
-
   # Enable touchpad support (enabled default in most desktopManager).
   # services.libinput.enable = true;
 
@@ -1224,12 +808,6 @@ in
   # state onto every scroll-lock LED (Logitech + Apple keyboards).
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*::scrolllock", ATTR{trigger}="none", RUN+="${pkgs.coreutils}/bin/chgrp users /sys/class/leds/%k/brightness", RUN+="${pkgs.coreutils}/bin/chmod g+w /sys/class/leds/%k/brightness"
-
-    # When the Focusrite Clarett+ 8Pre (1235:820c) appears on USB — powered on
-    # after the PC, or a late/repeat enumeration — start the reconcile service
-    # that relinks EasyEffects' input onto it (see clarettAudioReconcile). Matches
-    # the usb_device (not each interface) so it fires once per appearance.
-    ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1235", ATTR{idProduct}=="820c", TAG+="systemd", ENV{SYSTEMD_WANTS}+="clarett-audio-reconcile.service"
   '';
   # -------------------------------------------------------------------------
   # --- Memory management ---------------------------------------------------
