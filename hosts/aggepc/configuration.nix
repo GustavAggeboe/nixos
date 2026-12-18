@@ -513,18 +513,10 @@ in
     description = "GPU Screen Recorder — rolling 5-minute replay buffer";
     wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
-    # gsr records from pipewire-pulse. The gsr_mic_boost source it records
-    # exists as soon as PipeWire is up (audio.nix), so ordering after the audio
-    # daemons is all it needs. It does NOT wait for EasyEffects: the boost
-    # carries silence until EasyEffects' source appears, then WirePlumber links
-    # it, and the recording picks the mic up without a restart.
-    after = [
-      "graphical-session.target"
-      "pipewire.service"
-      "pipewire-pulse.service"
-      "wireplumber.service"
-    ];
-    wants = [ "pipewire.service" "pipewire-pulse.service" "wireplumber.service" ];
+    # It records through pipewire-pulse. gsr_mic_boost (audio.nix) exists as
+    # soon as PipeWire does, so it doesn't wait for EasyEffects.
+    after = [ "graphical-session.target" "pipewire-pulse.service" "wireplumber.service" ];
+    wants = [ "pipewire-pulse.service" "wireplumber.service" ];
     serviceConfig = {
       ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${gsrReplayDir}";
       # Track layout: Mixed (desktop+mic), Desktop, Microphone. The mic is
@@ -623,8 +615,7 @@ in
   };
 
   # Wispr Flow's tests (wispr-flow.nix); a rebuild fails if they fail.
-  # audio-chain: VM test of audio.nix (see audio-test.nix); a rebuild fails if
-  # the mic chain no longer relinks on its own after a late mic or a crash.
+  # audio-chain: VM test of audio.nix (see audio-test.nix).
   # discord-folders-writable: a rebuild fails if any tmpfiles rule touches
   # ~/.config/discord again (a read-only openh264 folder broke all voice).
   system.checks = [
