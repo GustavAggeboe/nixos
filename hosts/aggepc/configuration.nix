@@ -123,7 +123,6 @@ in
       # Older GC 11.0.3 GPU firmware; see the file for the WoW GPU-hang crashes.
       ./navi32-firmware-pin.nix
       ./clipboard-history.nix
-      # PipeWire, WirePlumber, EasyEffects and the recording mic boost.
       ./audio.nix
     ];
 
@@ -513,14 +512,11 @@ in
     description = "GPU Screen Recorder — rolling 5-minute replay buffer";
     wantedBy = [ "graphical-session.target" ];
     partOf = [ "graphical-session.target" ];
-    # It records through pipewire-pulse. gsr_mic_boost (audio.nix) exists as
-    # soon as PipeWire does, so it doesn't wait for EasyEffects.
     after = [ "graphical-session.target" "pipewire-pulse.service" "wireplumber.service" ];
     wants = [ "pipewire-pulse.service" "wireplumber.service" ];
     serviceConfig = {
       ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${gsrReplayDir}";
-      # Track layout: Mixed (desktop+mic), Desktop, Microphone. The mic is
-      # gsr_mic_boost: EasyEffects' processed (noise-suppressed) mic, louder.
+      # Track layout: Mixed (desktop+mic), Desktop, Microphone.
       ExecStart = "${pkgs.gpu-screen-recorder}/bin/gpu-screen-recorder -w DP-1 -c mkv -k hevc -f 60 -r 300 -restart-replay-on-save yes -a \"default_output|gsr_mic_boost\" -a default_output -a gsr_mic_boost -sc ${gsrSaveScript} -o ${gsrReplayDir}/";
       # Retry if the screen-capture portal isn't ready yet at login.
       Restart = "on-failure";

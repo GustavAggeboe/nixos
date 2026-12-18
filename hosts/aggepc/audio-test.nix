@@ -1,10 +1,3 @@
-# audio-chain: boots audio.nix in a VM and checks that
-#  1. gsr_mic_boost exists before EasyEffects and stays silent without it,
-#  2. a mic switched on after EasyEffects started (snd-aloop, standing in for
-#     the Clarett) becomes its input,
-#  3. after an EasyEffects crash systemd restarts it and the boost relinks.
-#
-# Run from system.checks in configuration.nix, so a rebuild fails if it fails.
 { pkgs }:
 pkgs.testers.runNixOSTest {
   name = "audio-chain";
@@ -12,8 +5,7 @@ pkgs.testers.runNixOSTest {
   nodes.machine = {
     imports = [ ./audio.nix ];
     virtualisation.memorySize = 2048;
-    # Another mic, present from boot and ranked above the stand-in Clarett
-    # (like the empty onboard jack on aggepc), that EasyEffects must not use.
+    # A higher-ranked mic (like the onboard jack) that EasyEffects must ignore.
     boot.kernelModules = [ "snd-dummy" ];
     services.pipewire.wireplumber.extraConfig."90-test-dummy-first"."monitor.alsa.rules" = [
       {
@@ -49,7 +41,6 @@ pkgs.testers.runNixOSTest {
     clarett = "alsa_input.platform-snd_aloop.0.analog-stereo"
 
     machine.wait_for_unit("user@1000.service")
-    # EasyEffects pinned to the "Clarett", as on aggepc.
     machine.succeed(user(
         "sh -c 'mkdir -p /home/alice/.config/easyeffects/db && printf \"[StreamInputs]\\n"
         f"useDefaultInputDevice=false\\ninputDevice={clarett}\\n\" > /home/alice/.config/easyeffects/db/easyeffectsrc'"
